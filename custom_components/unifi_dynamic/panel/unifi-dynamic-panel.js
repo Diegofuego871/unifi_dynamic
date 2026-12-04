@@ -3,7 +3,7 @@
  * und Aktionen (löschen, Ausnahmeliste) pro Zeile.
  *
  * Bewusst ein reines Vanilla-Web-Component ohne Lit oder sonstige externe
- * Bibliothek: Die Integration wird über den Marketplace (bis Home Assistant 2026.11 HACS) als reine Dateikopie
+ * Bibliothek: Die Integration wird über den Marketplace (bis Home Assistant 2026.10 HACS) als reine Dateikopie
  * installiert, es gibt keinen Build-Schritt. Lit steht Panels (anders als
  * manchen Lovelace-Karten über Tricks) nicht als globales Modul zur
  * Verfügung; ein CDN-Import würde die Integration von Internetzugriff im
@@ -34,10 +34,19 @@ const RETRY_GIVE_UP_MS = 30000;
 // gilt auch für sie, sonst lädt der Browser nach einem Update alte Teile.
 const MODULE_VERSION = new URL(import.meta.url).search;
 
-// Plattform der Update-Entitäten des Marketplace: bis Home Assistant 2026.11
-// "hacs", danach der eingebaute "marketplace". Beide gelten. (In den
+// Plattform der Update-Entitäten des Marketplace: bis Home Assistant 2026.10
+// "hacs", ab 2026.11 der eingebaute "marketplace". Beide gelten. (In den
 // Kommentaren unten steht "HACS" für beide.)
 const MARKET_PLATFORMS = ["hacs", "marketplace"];
+
+// Entität mit echtem Zustand, nicht nur ein Rest in der Registry: Home
+// Assistant meldet verwaiste Einträge als "unavailable" mit "restored".
+function marketEntityLive(st) {
+  if (!st) return false;
+  if (st.state === "unavailable" || st.state === "unknown") return false;
+  return !(st.attributes && st.attributes.restored);
+}
+
 const [{ STRINGS }, { PANEL_CSS }] = await Promise.all([
   import(`./strings.js${MODULE_VERSION}`),
   import(`./styles.js${MODULE_VERSION}`),
@@ -1388,20 +1397,34 @@ class UnifiDynamicPanel extends HTMLElement {
 
   // Update-Entität des Marketplace für dieses Repository. Erkannt an der
   // Plattform und am Link bzw. Titel, nicht an einer festen Entity-ID.
+  //
+  // Nach dem Umzug von HACS auf den Marketplace können zwei passende
+  // Entitäten in der Registry stehen: eine verwaiste von HACS (nicht
+  // verfügbar, ohne Versionen) und die neue des Marketplace. Die
+  // Reihenfolge in hass.entities hilft nicht (ältere Einträge zuerst),
+  // deshalb gewinnt eine verfügbare vor einer verwaisten und bei
+  // Gleichstand "marketplace" vor "hacs".
   _hacsUpdateEntity() {
     const hass = this._hass;
     if (!hass || !hass.entities || !hass.states) return null;
+    let best = null;
+    let bestRank = -1;
     for (const e of Object.values(hass.entities)) {
       if (!e || !MARKET_PLATFORMS.includes(e.platform) || !String(e.entity_id).startsWith("update.")) continue;
       const st = hass.states[e.entity_id];
       if (!st) continue;
       const a = st.attributes || {};
       const text = `${a.release_url || ""} ${a.title || ""} ${a.friendly_name || ""} ${e.entity_id}`.toLowerCase();
-      if (text.includes("diegofuego871/unifi_dynamic") || text.includes("unifi dynamic clients") || text.includes("unifi_dynamic")) {
-        return st;
+      if (!(text.includes("diegofuego871/unifi_dynamic") || text.includes("unifi dynamic clients") || text.includes("unifi_dynamic"))) {
+        continue;
+      }
+      const rank = (marketEntityLive(st) ? 2 : 0) + (e.platform === "marketplace" ? 1 : 0);
+      if (rank > bestRank) {
+        best = st;
+        bestRank = rank;
       }
     }
-    return null;
+    return best;
   }
 
   // Versionsvergleich wie im Backend (update_check.compare_versions):
@@ -1453,7 +1476,9 @@ class UnifiDynamicPanel extends HTMLElement {
     const reg = hass.entities[upd.entity_id];
     const deviceId = reg && reg.device_id;
     if (!deviceId) return null;
-    const sw = Object.values(hass.entities).find(
+    // Gleiche Rangfolge wie bei der Update-Entität: ein verwaister Schalter
+    // von HACS darf den neuen des Marketplace nicht verdecken.
+    const candidates = Object.values(hass.entities).filter(
       (e) =>
         e &&
         MARKET_PLATFORMS.includes(e.platform) &&
@@ -1461,6 +1486,8 @@ class UnifiDynamicPanel extends HTMLElement {
         String(e.entity_id).startsWith("switch.") &&
         /pre.?release/i.test(`${e.entity_id} ${e.translation_key || ""}`)
     );
+    const rank = (e) => (marketEntityLive(hass.states[e.entity_id]) ? 2 : 0) + (e.platform === "marketplace" ? 1 : 0);
+    const sw = candidates.reduce((b, e) => (!b || rank(e) > rank(b) ? e : b), null);
     const state = sw ? hass.states[sw.entity_id] : null;
     return { deviceId, on: Boolean(state && state.state === "on") };
   }

@@ -5,6 +5,27 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.19.1] - 2026-12-04
+
+### Fixed
+
+- **Update after moving from HACS to the Marketplace.** If the registry still
+  holds the old HACS update entity of the integration (unavailable, without
+  versions) next to the new one of the Marketplace, the panel could pick the
+  old one: the "Update" button then never appeared and the row kept saying
+  that the Marketplace does not know the version yet. The panel now prefers an
+  available entity over a leftover one and, if both are available, the
+  Marketplace over HACS. The same applies to the "Pre-release" switch. Nothing
+  changes when there is only one entity.
+
+### Internal
+
+- Code comments name the same version boundary as the README (HACS up to
+  Home Assistant 2026.10, Marketplace from 2026.11).
+- Tests: new cases with a leftover HACS entity and switch next to the live
+  ones of the Marketplace (red against 2.19.0, green now); the simulator keeps
+  the platform of an entity when it is enabled again.
+
 ## [2.19.0] - 2026-11-05
 
 ### Changed
@@ -1698,6 +1719,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.19.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.19.1
 [2.19.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.19.0
 [2.18.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.18.0
 [2.17.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.17.1

@@ -154,6 +154,21 @@ for (const mobile of [false, true]) {
   await p.evaluate(() => { const ha = document.querySelector("home-assistant").hass; for (const id of ["update.unifi_dynamic_clients_update", "switch.unifi_dynamic_clients_pre_release"]) ha.entities[id].platform = "marketplace"; });
   await pushHass(); await p.waitForTimeout(300);
   check(`[${tag}] Plattform "marketplace": Beta installierbar, Pre-release-Schalter erkannt`, await ev(`const v=r.querySelector("dialog.settings .ver"); return v.classList.contains("beta") && !v.querySelector(".ver-btn.primary").disabled && !v.querySelector(".ver-hint")`), await vt());
+  // Verwaister HACS-Schalter (aus, zuerst in der Registry) neben dem eingeschalteten des Marketplace
+  await p.evaluate(() => {
+    const ha = document.querySelector("home-assistant").hass;
+    const old = "switch.unifi_dynamic_clients_pre_release_hacs", neu = "switch.unifi_dynamic_clients_pre_release";
+    // An Ort und Stelle umbauen (das Panel hält dasselbe Objekt), verwaister Schalter zuerst
+    const rest = Object.entries(ha.entities);
+    for (const k of Object.keys(ha.entities)) delete ha.entities[k];
+    ha.entities[old] = { entity_id: old, platform: "hacs", device_id: "hacsdev1", translation_key: "pre-release" };
+    for (const [k, v] of rest) ha.entities[k] = v;
+    ha.states[old] = { entity_id: old, state: "unavailable", attributes: { restored: true } };
+    ha.states[neu] = { ...ha.states[neu], state: "on" };
+  });
+  await pushHass(); await p.waitForTimeout(300);
+  check(`[${tag}] verwaister HACS-Schalter verdeckt den Marketplace-Schalter nicht`, await ev(`const v=r.querySelector("dialog.settings .ver"); return v.classList.contains("beta") && !v.querySelector(".ver-btn.primary").disabled && !v.querySelector(".ver-hint")`), await vt());
+  await p.evaluate(() => { const ha = document.querySelector("home-assistant").hass; const old = "switch.unifi_dynamic_clients_pre_release_hacs"; delete ha.entities[old]; delete ha.states[old]; });
   await p.evaluate(() => { const ha = document.querySelector("home-assistant").hass; for (const id of ["update.unifi_dynamic_clients_update", "switch.unifi_dynamic_clients_pre_release"]) ha.entities[id].platform = "hacs"; });
   await pushHass();
   // Schalter wieder aus -> keine Beta, auch wenn HACS sie kennt

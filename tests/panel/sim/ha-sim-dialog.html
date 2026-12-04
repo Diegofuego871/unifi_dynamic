@@ -215,7 +215,7 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
         // HA lädt HACS nach dem Aktivieren verzögert neu, erst dann gibt es die Entität
         setTimeout(() => {
           const ha = document.querySelector("home-assistant").hass;
-          ha.entities[msg.entity_id] = { entity_id: msg.entity_id, platform: "hacs", device_id: e ? e.device_id : null, translation_key: "pre-release" };
+          ha.entities[msg.entity_id] = { entity_id: msg.entity_id, platform: (e && e.platform) || "hacs", device_id: e ? e.device_id : null, translation_key: "pre-release" };
           ha.states[msg.entity_id] = { entity_id: msg.entity_id, state: "off", attributes: {} };
           document.querySelector("#panel-frame").contentDocument.querySelector("unifi-dynamic-panel").hass = { ...ha };
         }, window.__reloadDelay || 1500);

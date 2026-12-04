@@ -66,6 +66,38 @@ for (const mobile of [false, true]) {
   check(`[${tag}] Plattform "marketplace" erkannt: Aktualisieren-Knopf`, await ev(`return !!r.querySelector('[data-ver="install"]')`) && (await verText()).includes("über den Marketplace"), await verText());
   await p.evaluate(() => { document.querySelector("home-assistant").hass.entities["update.unifi_dynamic_clients_update"].platform = "hacs"; });
   await pushHass();
+  // Nach dem Umzug: verwaiste HACS-Entität (zuerst in der Registry) neben der lebenden des Marketplace
+  await p.evaluate(() => {
+    const ha = document.querySelector("home-assistant").hass;
+    const old = "update.unifi_dynamic_clients_update", neu = "update.unifi_dynamic_clients_update_2";
+    const live = ha.states[old];
+    // An Ort und Stelle umbauen (das Panel hält dasselbe Objekt), verwaiste zuerst
+    const rest = Object.entries(ha.entities).filter(([k]) => k !== old);
+    for (const k of Object.keys(ha.entities)) delete ha.entities[k];
+    ha.entities[old] = { entity_id: old, platform: "hacs" };
+    ha.entities[neu] = { entity_id: neu, platform: "marketplace" };
+    for (const [k, v] of rest) ha.entities[k] = v;
+    ha.states[neu] = { ...live, entity_id: neu };
+    ha.states[old] = { entity_id: old, state: "unavailable", attributes: { restored: true, friendly_name: "UniFi Dynamic Clients update" } };
+    window.__services = [];
+  });
+  await pushHass();
+  t = await verText();
+  check(`[${tag}] verwaiste HACS-Entität verdeckt den Marketplace nicht: Aktualisieren da`, await ev(`return !!r.querySelector('[data-ver="install"]')`) && !t.includes("kennt diese Version noch nicht"), t);
+  await ev(`r.querySelector('[data-ver="install"]').click()`);
+  await p.waitForTimeout(50);
+  const svcMkt = await p.evaluate(() => window.__services);
+  check(`[${tag}] installiert über die Marketplace-Entität`, svcMkt.some((s) => s.service === "install" && s.data.entity_id === "update.unifi_dynamic_clients_update_2"), JSON.stringify(svcMkt));
+  await ev(`${panel}._version.installing = null`);
+  await p.evaluate(() => {
+    const ha = document.querySelector("home-assistant").hass;
+    const old = "update.unifi_dynamic_clients_update", neu = "update.unifi_dynamic_clients_update_2";
+    ha.states[old] = { ...ha.states[neu], entity_id: old };
+    delete ha.states[neu]; delete ha.entities[neu];
+    window.__services = [];
+  });
+  await setHacs({ installed_version: "2.9.1", latest_version: "2.10.0" });
+  await pushHass();
   // Release-Adresse aus HACS ohne https: (z. B. javascript:) wird nicht verlinkt
   await setHacs({ installed_version: "2.9.1", latest_version: "2.10.0", release_url: "javascript:window.__pwned=1" });
   await pushHass();

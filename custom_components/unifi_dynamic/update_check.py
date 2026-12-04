@@ -3,7 +3,7 @@ Versionsprüfung für die Einstellungen im Panel.
 
 Die installierte Version kommt aus dem Manifest der laufenden Integration,
 die neueste aus den GitHub-Releases des Repositories. Das ist der Rückfall,
-wenn der Marketplace (bis Home Assistant 2026.11 HACS) fehlt, und ergänzt
+wenn der Marketplace (bis Home Assistant 2026.10 HACS) fehlt, und ergänzt
 ihn, denn er prüft nur alle paar Tage. Auf Wunsch prüft die Integration
 täglich selbst und meldet eine neue Version unter "Reparaturen". Installiert
 wird hier nichts: das bleibt dem Marketplace (update.install) vorbehalten.
