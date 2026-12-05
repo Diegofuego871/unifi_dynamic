@@ -190,7 +190,7 @@ for (const mobile of [false, true]) {
   await setHacs({ installed_version: "2.15.0", latest_version: "2.15.0" }, null);
   if (!(await ev(`return r.querySelector('[data-ver="prerelease"]').getAttribute("aria-checked")==="true"`))) await togglePre();
   await ev(`${panel}._loadVersion(false)`); await p.waitForTimeout(500);
-  check(`[${tag}] deaktivierte HACS-Entität: Hinweis + Link zum HACS-Gerät, kein Knopf zum Freischalten`, await ev(`const h=r.querySelector(".ver-hint"); return !!h && !!h.querySelector('[data-ver="hacs-device"]') && !r.querySelector('[data-ver="hacs-enable"]') && h.innerText.includes("ändert nichts am Marketplace")`), await vt());
+  check(`[${tag}] deaktivierte HACS-Entität: Hinweis + Link zum HACS-Gerät, kein Knopf zum Freischalten`, await ev(`const h=r.querySelector(".ver-hint"); return !!h && !!h.querySelector('[data-ver="hacs-device"]') && !r.querySelector('[data-ver="hacs-enable"]') && h.innerText.includes("ändert nichts an HACS")`), await vt());
   await p.screenshot({ path: `${OUT}/stat-${tag}-beta-hint.png` });
   check(`[${tag}] Panel schaltet nichts in HACS (keine Registry-Änderung, kein Schalterdienst)`, (await p.evaluate(() => (window.__hacsWrites || []).length)) === 0, JSON.stringify(await p.evaluate(() => window.__hacsWrites)));
   // --- GitHub-Pre-Release ohne Zusatz in der Nummer (Tag v2.15.4 als Pre-Release)

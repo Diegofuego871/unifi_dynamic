@@ -54,7 +54,7 @@ from .const import (
     MESSAGE_FIELDS,
     NOTIFY_NONE,
 )
-from . import connection, msg
+from . import connection, msg, update_check
 from .coordinator import preferred_client_name
 from .options_api import (
     OFFLINE_AFTER_RANGE,
@@ -487,6 +487,8 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=self._build_schema({**self.config_entry.options}),
+            # "Marketplace" oder "HACS" in der Beschreibung der Update-Prüfung
+            description_placeholders=update_check.store_placeholders(self.hass),
         )
 
     def _build_schema(self, current: dict[str, Any]) -> vol.Schema:

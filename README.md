@@ -182,7 +182,7 @@ also be edited right in the panel with the gear button (see
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| Check for updates daily | Queries the published releases on GitHub once a day (first check at a random time 5–65 minutes after startup) and reports a new version under **Settings → Repairs**, with a link to the release notes. The notice disappears after updating or when turned off. Complements the Marketplace, which only checks every few days; turn it off if you don't want the duplicate notice. Applies to the whole integration as long as it is on for at least one hub. | on |
+| Check for updates daily | Queries the published releases on GitHub once a day (first check at a random time 5–65 minutes after startup) and reports a new version under **Settings → Repairs**, with a link to the release notes. The notice disappears after updating or when turned off. Complements the Marketplace (HACS before Home Assistant 2026.11), which only checks every few hours; turn it off if you don't want the duplicate notice. Applies to the whole integration as long as it is on for at least one hub. | on |
 
 ### Ping (response time)
 
@@ -381,7 +381,9 @@ required" with a "Restart now" button that asks first; the new version
 only becomes active after Home Assistant restarts. Without the Marketplace
 there is just the note with the link, and you update manually. The update
 entity is recognised under the platform `marketplace` (Home Assistant 2026.11
-and later) as well as `hacs` (before).
+and later) as well as `hacs` (before). The texts in the panel, in the options
+and in the repair name whichever one you have: the platform of the update
+entity decides, without one the version of Home Assistant.
 
 With the **"Show pre-releases"** switch below the version row (applies to
 the whole Home Assistant instance after "Save", since the installed version

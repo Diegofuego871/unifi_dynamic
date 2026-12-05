@@ -3,11 +3,13 @@ import os
 from pathlib import Path
 R = str(Path(__file__).resolve().parents[2] / "custom_components" / "unifi_dynamic")
 import asyncio, sys, types, importlib.util
-for m in ["homeassistant","homeassistant.core","homeassistant.helpers","homeassistant.helpers.event","homeassistant.helpers.storage","homeassistant.helpers.aiohttp_client","homeassistant.helpers.issue_registry","homeassistant.loader","aiohttp","homeassistant.config_entries"]:
+for m in ["homeassistant","homeassistant.core","homeassistant.helpers","homeassistant.helpers.event","homeassistant.helpers.storage","homeassistant.helpers.aiohttp_client","homeassistant.helpers.issue_registry","homeassistant.helpers.entity_registry","homeassistant.const","homeassistant.loader","aiohttp","homeassistant.config_entries"]:
     sys.modules[m]=types.ModuleType(m)
 sys.modules["homeassistant.core"].HomeAssistant=object; sys.modules["homeassistant.core"].callback=lambda f:f
 ev=sys.modules["homeassistant.helpers.event"]; ev.async_call_later=ev.async_track_time_interval=lambda *a,**k:None
 sys.modules["homeassistant.helpers"].issue_registry=sys.modules["homeassistant.helpers.issue_registry"]
+sys.modules["homeassistant.helpers"].entity_registry=sys.modules["homeassistant.helpers.entity_registry"]
+sys.modules["homeassistant.const"].MAJOR_VERSION=2026; sys.modules["homeassistant.const"].MINOR_VERSION=11
 sys.modules["homeassistant.helpers.aiohttp_client"].async_get_clientsession=None
 sys.modules["homeassistant.loader"].async_get_integration=None
 sys.modules["aiohttp"].ClientError=Exception; sys.modules["aiohttp"].ClientTimeout=lambda total: None

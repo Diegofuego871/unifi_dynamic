@@ -5,6 +5,39 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.20.0] - 2026-12-05
+
+### Changed
+
+- **"HACS" or "Marketplace", depending on what you have.** Since 2.19.0 every
+  text said "Marketplace", also on Home Assistant 2024.12 to 2026.10, which
+  only has HACS. The texts now follow the platform of the update entity of the
+  integration (`hacs` or `marketplace`); without one, the version of Home
+  Assistant decides (Marketplace from 2026.11). This covers the version row in
+  the panel ("via HACS" / "via the Marketplace", syncing, "does not know this
+  version yet"), the note and link for pre-releases ("Open HACS device" /
+  "Open Marketplace device"), the info text of "Check for updates daily" in
+  the panel and in the integration options, and the update notice under
+  Repairs. If leftovers of HACS stand next to the Marketplace, the Marketplace
+  wins, as for the update itself.
+- **"Every few hours" everywhere.** The texts disagreed on how often HACS or the
+  Marketplace checks for new versions ("every few hours" in the version row,
+  "every few days" in the option and the README). All texts now say "every
+  few hours".
+
+### Internal
+
+- `update_check.store_kind` / `store_placeholders`; the options flow and the
+  repair issue pass `store_de` and `store_en` as placeholders (with the article
+  for each language, since placeholders are not translated). The options
+  dialog of Home Assistant fills placeholders into field descriptions as well
+  (checked in the frontend source).
+- Tests: panel suites check the HACS texts with platform `hacs`, the
+  Marketplace texts with `marketplace` and the fallback by Home Assistant
+  version without an entity; new `tests/test_store_texts.py` for the backend
+  (platform, leftovers, disabled entity, options flow, repair issue). All new
+  checks fail against 2.19.1.
+
 ## [2.19.1] - 2026-12-04
 
 ### Fixed
@@ -1719,6 +1752,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.20.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.0
 [2.19.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.19.1
 [2.19.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.19.0
 [2.18.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.18.0

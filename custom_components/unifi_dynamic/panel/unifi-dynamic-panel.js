@@ -581,6 +581,25 @@ class UnifiDynamicPanel extends HTMLElement {
     return STRINGS[pickLang(this._hass)][key];
   }
 
+  // Wie _t, aber für Texte über den Katalog der Integrationen: bei HACS die
+  // Variante "<key>_hacs" (falls vorhanden), sonst die für den Marketplace.
+  _tStore(key) {
+    const texts = STRINGS[pickLang(this._hass)];
+    return this._storeKind() === "hacs" && (key + "_hacs") in texts ? texts[key + "_hacs"] : texts[key];
+  }
+
+  // "hacs" oder "marketplace": die Plattform der erkannten Update-Entität,
+  // sonst aus der Version von Home Assistant (Marketplace ab 2026.11).
+  _storeKind() {
+    const upd = this._hacsUpdateEntity();
+    const reg = upd && this._hass && this._hass.entities && this._hass.entities[upd.entity_id];
+    if (reg && MARKET_PLATFORMS.includes(reg.platform)) return reg.platform;
+    const m = String((this._hass && this._hass.config && this._hass.config.version) || "").match(/^(\d+)\.(\d+)/);
+    if (!m) return "marketplace";
+    const [year, month] = [Number(m[1]), Number(m[2])];
+    return year > 2026 || (year === 2026 && month >= 11) ? "marketplace" : "hacs";
+  }
+
   _startPolling() {
     this._stopPolling();
     // Im Hintergrund (App/Tab nicht sichtbar) nicht abfragen; beim
@@ -1093,7 +1112,7 @@ class UnifiDynamicPanel extends HTMLElement {
         ),
       // Fehlt die Option (älteres Backend), blendet _settingsSections den
       // Abschnitt aus.
-      updates: row("update_check", t("optUpdateCheck"), sw("update_check"), t("optUpdateCheckShort"), t("optUpdateCheckInfo")),
+      updates: row("update_check", t("optUpdateCheck"), sw("update_check"), t("optUpdateCheckShort"), this._tStore("optUpdateCheckInfo")),
       ping:
         (st.data.ping_status === "permission" || st.data.ping_status === "unavailable"
           ? `<div class="set-note ping-note">${esc(t(st.data.ping_status === "permission" ? "pingPermission" : "pingUnavailable"))}</div>`
@@ -1653,7 +1672,7 @@ class UnifiDynamicPanel extends HTMLElement {
     if (inProgress || v.installing) {
       return `<div class="ver upd">
           <span class="ver-ic">${icon("verUp")}</span>
-          <div class="ver-t"><b>${esc(t("verInstalling")(v.installing || latest))}</b><small>${esc(t("verInstallingSub"))}</small></div>
+          <div class="ver-t"><b>${esc(t("verInstalling")(v.installing || latest))}</b><small>${esc(this._tStore("verInstallingSub"))}</small></div>
           <div class="ver-prog"><i></i></div>
         </div>`;
     }
@@ -1663,12 +1682,12 @@ class UnifiDynamicPanel extends HTMLElement {
         : beta && betaBlocked
         ? `${t("verInstalled")(installed)} · ${t("verPreShort")}`
         : !hacs
-        ? `${t("verInstalledVia")(installed, false)} · ${t("verNoHacs")}`
+        ? `${this._tStore("verInstalledVia")(installed, false)} · ${this._tStore("verNoHacs")}`
         : canInstall
-        ? t("verInstalledVia")(installed, true)
+        ? this._tStore("verInstalledVia")(installed, true)
         : v.hacsSyncing
-        ? `${t("verInstalledVia")(installed, true)} · ${t("verHacsSyncing")}`
-        : `${t("verInstalledVia")(installed, true)} · ${t("verHacsPending")}`;
+        ? `${this._tStore("verInstalledVia")(installed, true)} · ${this._tStore("verHacsSyncing")}`
+        : `${this._tStore("verInstalledVia")(installed, true)} · ${this._tStore("verHacsPending")}`;
       // Erneut prüfen geht immer: neben "Aktualisieren" als kompakter
       // Symbolknopf, sonst mit Beschriftung.
       const busy = v.checking || v.hacsSyncing ? `disabled aria-busy="true"` : "";
@@ -1684,11 +1703,11 @@ class UnifiDynamicPanel extends HTMLElement {
         ? `<button type="button" class="ver-btn primary" disabled>${icon("verDownload")}${esc(t("verUpdate"))}</button>`
         : "";
       const hint = betaBlocked
-        ? `<div class="ver-hint">${esc(t("verPreHint"))}${
+        ? `<div class="ver-hint">${esc(this._tStore("verPreHint"))}${
             preSwitch && preSwitch.deviceId
               ? `<div class="ver-hint-acts"><button type="button" class="ver-hint-link" data-ver="hacs-device" data-device-id="${esc(
                   preSwitch.deviceId
-                )}">${esc(t("verPreHintLink"))}</button></div>`
+                )}">${esc(this._tStore("verPreHintLink"))}</button></div>`
               : ""
           }</div>`
         : "";

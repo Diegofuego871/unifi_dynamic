@@ -4,7 +4,7 @@ Versionsprüfung für die Einstellungen im Panel.
 Die installierte Version kommt aus dem Manifest der laufenden Integration,
 die neueste aus den GitHub-Releases des Repositories. Das ist der Rückfall,
 wenn der Marketplace (bis Home Assistant 2026.10 HACS) fehlt, und ergänzt
-ihn, denn er prüft nur alle paar Tage. Auf Wunsch prüft die Integration
+ihn, denn er prüft nur alle paar Stunden. Auf Wunsch prüft die Integration
 täglich selbst und meldet eine neue Version unter "Reparaturen". Installiert
 wird hier nichts: das bleibt dem Marketplace (update.install) vorbehalten.
 """
@@ -19,7 +19,9 @@ from datetime import timedelta
 from typing import Any
 
 from aiohttp import ClientError, ClientTimeout
+from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
@@ -205,7 +207,7 @@ async def async_refresh_issue(
             is_persistent=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_ID,
-            translation_placeholders={"installed": installed, "latest": latest},
+            translation_placeholders={"installed": installed, "latest": latest, **store_placeholders(hass)},
             learn_more_url=release.get("release_url") or f"https://github.com/{GITHUB_REPO}/releases",
         )
     else:
@@ -228,6 +230,41 @@ def async_start_daily(hass: HomeAssistant) -> None:
 
     unsubs.append(async_call_later(hass, random.randint(*FIRST_CHECK_DELAY), _first))
     hass.data[_TIMER_KEY] = unsubs
+
+
+# Plattform der Update-Entitäten des Katalogs: bis Home Assistant 2026.10
+# "hacs", ab 2026.11 der eingebaute "marketplace".
+MARKET_PLATFORMS = ("hacs", "marketplace")
+
+
+@callback
+def store_kind(hass: HomeAssistant) -> str:
+    """
+    "hacs" oder "marketplace": nach den vorhandenen Update-Entitäten, sonst
+    nach der Version von Home Assistant. Wie im Panel gewinnt der
+    Marketplace, wenn nach einem Umzug noch HACS-Reste da sind.
+    """
+    platforms = {
+        e.platform
+        for e in er.async_get(hass).entities.values()
+        if e.domain == "update" and e.platform in MARKET_PLATFORMS and e.disabled_by is None
+    }
+    if "marketplace" in platforms:
+        return "marketplace"
+    if "hacs" in platforms:
+        return "hacs"
+    return "marketplace" if (MAJOR_VERSION, MINOR_VERSION) >= (2026, 11) else "hacs"
+
+
+@callback
+def store_placeholders(hass: HomeAssistant) -> dict[str, str]:
+    """
+    Platzhalter für Texte über den Katalog, je Sprache mit Artikel, weil
+    Platzhalter nicht übersetzt werden ("über den Marketplace" / "über HACS").
+    """
+    if store_kind(hass) == "hacs":
+        return {"store_de": "HACS", "store_en": "HACS"}
+    return {"store_de": "den Marketplace", "store_en": "the Marketplace"}
 
 
 @callback

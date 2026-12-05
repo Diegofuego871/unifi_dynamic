@@ -188,7 +188,7 @@ Einstellungen lassen sich auch direkt im Panel über das Zahnrad bearbeiten
 
 | Option | Bedeutung | Vorgabe |
 | --- | --- | --- |
-| Täglich nach Updates suchen | Fragt einmal täglich die veröffentlichten Releases auf GitHub ab (erste Prüfung zufällig 5–65 Minuten nach dem Start) und meldet eine neue Version unter **Einstellungen → Reparaturen**, mit Link zu den Release Notes. Die Meldung verschwindet nach dem Update oder beim Ausschalten. Ergänzt den Marketplace, der nur alle paar Tage prüft; wer die doppelte Meldung nicht möchte, schaltet es aus. Gilt für die ganze Integration, solange es bei mindestens einem Hub an ist. | an |
+| Täglich nach Updates suchen | Fragt einmal täglich die veröffentlichten Releases auf GitHub ab (erste Prüfung zufällig 5–65 Minuten nach dem Start) und meldet eine neue Version unter **Einstellungen → Reparaturen**, mit Link zu den Release Notes. Die Meldung verschwindet nach dem Update oder beim Ausschalten. Ergänzt den Marketplace (vor Home Assistant 2026.11 HACS), der nur alle paar Stunden prüft; wer die doppelte Meldung nicht möchte, schaltet es aus. Gilt für die ganze Integration, solange es bei mindestens einem Hub an ist. | an |
 
 ### Ping (Antwortzeit)
 
@@ -396,7 +396,9 @@ nötig" mit dem Knopf „Jetzt neu starten", der vorher nachfragt; erst nach
 dem Neustart von Home Assistant ist die neue Version aktiv. Ohne den
 Marketplace gibt es nur den Hinweis mit Link, installiert wird dann manuell.
 Die Update-Entität wird unter der Plattform `marketplace` (ab Home Assistant
-2026.11) und `hacs` (vorher) erkannt.
+2026.11) und `hacs` (vorher) erkannt. Die Texte im Panel, in den Optionen und
+in der Reparatur nennen das, was du hast: Es entscheidet die Plattform der
+Update-Entität, ohne eine die Version von Home Assistant.
 
 Mit dem Schalter **„Vorabversionen anzeigen"** unter der Versionszeile
 (gilt nach „Speichern" für die ganze Home-Assistant-Instanz, weil die
