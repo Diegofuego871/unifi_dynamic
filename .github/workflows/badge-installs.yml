@@ -1,0 +1,44 @@
+name: Badge active installs
+
+# Das Abzeichen "active installs" im README lädt die Statistik von Home Assistant (über 700 KB) nicht mehr selbst:
+# shields.io bricht diese Abfrage mit einem Timeout ab (HTTP 408). Stattdessen holt dieser Lauf die Zahl einmal täglich
+# und legt sie in eine winzige Datei, die shields.io als Endpoint liest.
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+# Schreibrecht nur für diesen Lauf, damit er die Datei auf main ablegen kann. Ein Push mit dem Standard-Token
+# löst keine weiteren Läufe (Tests, Prüfungen) aus.
+permissions:
+  contents: write
+
+jobs:
+  installs:
+    name: Update installs badge
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Fetch the number
+        run: |
+          curl -fsS --retry 3 --max-time 120 -o /tmp/ci.json https://analytics.home-assistant.io/custom_integrations.json
+          # Fehlt die Zahl (Abruf kaputt, Aufbau geändert), bleibt die alte Datei stehen und der Lauf schlägt fehl
+          python3 - <<'PY'
+          import json
+          total = json.load(open("/tmp/ci.json"))["unifi_dynamic"]["total"]
+          assert isinstance(total, int) and total >= 0, total
+          json.dump({"schemaVersion": 1, "label": "active installs", "message": str(total), "color": "41BDF5"},
+                    open("badges/installs.json", "w"))
+          PY
+
+      - name: Commit if changed
+        run: |
+          git diff --quiet -- badges/installs.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges/installs.json
+          git commit -m "Badge: active installs"
+          git push origin HEAD:main

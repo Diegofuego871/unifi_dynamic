@@ -14,7 +14,7 @@
 <a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/Marketplace-Default-41BDF5.svg" alt="Marketplace Default"></a>
 <a href="https://github.com/Diegofuego871/unifi_dynamic/releases"><img src="https://img.shields.io/github/v/release/Diegofuego871/unifi_dynamic?label=Release" alt="Neuestes Release"></a>
 <img src="https://img.shields.io/badge/Home%20Assistant-2024.12%2B-41BDF5.svg" alt="Home Assistant 2024.12+">
-<a href="https://analytics.home-assistant.io/custom_integrations.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&amp;query=%24.unifi_dynamic.total&amp;label=aktive%20Installationen&amp;color=41BDF5" alt="Aktive Installationen (Home-Assistant-Analyse)"></a>
+<a href="https://analytics.home-assistant.io/custom_integrations.json"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDiegofuego871%2Funifi_dynamic%2Fmain%2Fbadges%2Finstalls.json&amp;label=aktive%20Installationen" alt="Aktive Installationen (Home-Assistant-Analyse)"></a>
 <a href="https://github.com/Diegofuego871/unifi_dynamic/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Diegofuego871/unifi_dynamic?label=Lizenz" alt="Lizenz: MIT"></a>
 <a href="https://github.com/Diegofuego871/unifi_dynamic/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/unifi_dynamic/tests.yml?branch=main&label=Tests" alt="Tests"></a>
 <a href="https://github.com/Diegofuego871/unifi_dynamic/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/unifi_dynamic/validate.yml?branch=main&label=HACS%20%2F%20hassfest" alt="HACS / hassfest"></a>
