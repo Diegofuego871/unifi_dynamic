@@ -52,6 +52,8 @@ const base = await frame.evaluate(() => {
     toolbar: root.querySelector(".toolbar").getBoundingClientRect().toJSON(),
     th: root.querySelector("thead tr.head-row th:nth-child(3)").getBoundingClientRect().toJSON(), th1: root.querySelector("thead th").getBoundingClientRect().toJSON(),
     contentRect: content.getBoundingClientRect().toJSON(),
+    overscrollX: getComputedStyle(content).overscrollBehaviorX,
+    overscrollY: getComputedStyle(content).overscrollBehaviorY,
   };
 });
 const top = await page.evaluate(() => ({
@@ -64,6 +66,10 @@ console.log("Grundzustand iframe:", JSON.stringify(base));
 console.log("Grundzustand Elternseite:", JSON.stringify(top));
 
 check("40 Zeilen gerendert", base.rows === 40, `rows=${base.rows}`);
+// iOS federt sonst seitlich über den Rand: die Tabelle liesse sich nach rechts aus dem Bild ziehen.
+// Nach oben und unten federt sie weiter (ein harter Stopp in beide Richtungen wirkte unnatürlich, 2.15.4).
+check("Tabelle seitlich ohne Nachfedern, vertikal weiter mit", base.overscrollX === "none" && base.overscrollY === "contain", `${base.overscrollX}/${base.overscrollY}`);
+check("Seite nicht breiter als der Bildschirm, nur die Tabelle scrollt seitlich", base.docScrollW <= base.docClientW + 1 && base.contentScrollW > base.contentClientW, JSON.stringify({ doc: [base.docClientW, base.docScrollW], content: [base.contentClientW, base.contentScrollW] }));
 check("Sprache Deutsch aus Eltern-hass", base.placeholder.startsWith("In allen"), base.placeholder);
 check("Kein eigener Menü-Button mehr", !base.hasOwnMenuButton);
 check("Kein eigener Titel (h1) mehr", !base.hasH1);

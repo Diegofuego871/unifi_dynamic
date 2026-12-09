@@ -5,6 +5,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.20.1] - 2026-12-09
+
+### Fixed
+
+- **Table can no longer be pulled sideways on the phone.** In the Companion
+  app (iOS) the device table could be dragged past its left or right edge
+  (rubber-band effect), so it slid to the right and left an empty area. The
+  table now stops at its side edges; it still scrolls sideways within its
+  area, and toolbar, search and counters stay where they are. Scrolling up and
+  down keeps the soft bounce (a hard stop in both directions, as in 2.15.3,
+  felt unnatural). The page itself was already exactly as wide as the screen;
+  only the table area scrolls sideways.
+- Test: the table area has no sideways overscroll but keeps the vertical one,
+  and the page is not wider than the screen (red against 2.20.0).
+
 ## [2.20.0] - 2026-12-05
 
 ### Changed
@@ -1752,6 +1767,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.20.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.1
 [2.20.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.0
 [2.19.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.19.1
 [2.19.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.19.0

@@ -424,11 +424,16 @@ export const PANEL_CSS = `
              anzuwachsen - erst dann greift overflow: auto. overscroll-
              behavior verhindert, dass iOS am Rand das ganze iframe
              mitzieht. .content ist der einzige Scroll-Container (beide
-             Richtungen); die Kopfzeilen kleben per sticky an ihm. */
+             Richtungen); die Kopfzeilen kleben per sticky an ihm.
+             Seitlich kein Nachfedern (none): sonst lässt sich die Tabelle
+             auf dem Handy über den linken oder rechten Rand hinaus ziehen.
+             Nach oben und unten federt sie weiter (contain), ein harter
+             Stopp in beiden Richtungen (2.15.3) wirkte unnatürlich. */
           flex: 1 1 auto;
           min-height: 0;
           overflow: auto;
-          overscroll-behavior: contain;
+          overscroll-behavior-x: none;
+          overscroll-behavior-y: contain;
           padding: 0 20px 12px;
         }
         @media (max-width: 600px) {
