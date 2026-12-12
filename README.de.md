@@ -606,8 +606,8 @@ Statusleiste selbst frei, die Tabelle scrollt bis an den unteren Rand, und
 ihre letzte Zeile sowie die Knopfleisten der Fenster bleiben über dem
 Home-Balken; im Querformat hält es die seitlichen Ränder frei. Auf einem
 schmalen Bildschirm wie den iOS-/Android-Begleit-Apps (oder bei
-ausgeblendeter Seitenleiste) steht am Anfang der Werkzeugleiste statt des
-Icons ein Menü-Button; er öffnet die Seitenleiste von Home Assistant und
+ausgeblendeter Seitenleiste) steht wie im Device Panel ein Menü-Button in
+einer eigenen Leiste über der Werkzeugleiste; er öffnet die Seitenleiste von Home Assistant und
 zeigt wie dort einen Punkt für offene Mitteilungen. Eine eigene Kopfzeile
 mit dem Titel gibt es dann nicht mehr. Bei älteren Versionen (vor 2026.9)
 ist die Kopfzeile über dem Panel — Titel und, auf einem schmalen

@@ -52,7 +52,7 @@ const STATE = `
   const rect = (s) => q(s).getBoundingClientRect().toJSON();
   return {
     own: el.hasAttribute("own-head"), menu: el.hasAttribute("menu"),
-    btn: getComputedStyle(q(".ha-menu-btn")).display, btnRect: rect(".ha-menu-btn"),
+    btn: getComputedStyle(q(".ha-menubar")).display === "flex" ? "grid" : "none", btnRect: rect(".ha-menu-btn"),
     has: q(".ha-menu-btn").classList.contains("has"),
     dot: getComputedStyle(q(".ha-menu-dot")).display, dotColor: getComputedStyle(q(".ha-menu-dot")).backgroundColor,
     brand: getComputedStyle(q(".brand-icon")).display,
@@ -73,12 +73,12 @@ const STATE = `
   const s = await ev(STATE);
   console.log("Handy:", JSON.stringify(s));
   check("Handy: eigenes Panel erkannt (own-head)", s.own);
-  check("Handy: Menüknopf sichtbar, Logo ausgeblendet", s.menu && s.btn === "grid" && s.brand === "none", `${s.btn}/${s.brand}`);
+  check("Handy: Menüknopf in eigener Leiste, Logo bleibt in der Werkzeugleiste (wie Device Panel)", s.menu && s.btn === "grid" && s.brand !== "none", `${s.btn}/${s.brand}`);
   check("Handy: Menüknopf mit 44px Trefferfläche", s.btnRect.width === 44 && s.btnRect.height === 44, JSON.stringify(s.btnRect));
   check("Handy: Menüknopf beschriftet (Deutsch)", s.label === "Seitenleiste von Home Assistant anzeigen", s.label);
-  check("Handy: Werkzeugleiste 20px unter der Statusleiste (47+20px)", s.toolbar.top === 67, `top=${s.toolbar.top}`);
+  check("Handy: Werkzeugleiste unter der Leiste mit dem Menüknopf (47+44px)", s.toolbar.top === 91, `top=${s.toolbar.top}`);
   check("Handy: Dokument federt nicht nach (overscroll-behavior: none)", s.docOverscroll === "none" && s.bodyOverscroll === "none", `${s.docOverscroll}/${s.bodyOverscroll}`);
-  check("Handy: Menüknopf unter der Statusleiste", s.btnRect.top >= 47, `top=${s.btnRect.top}`);
+  check("Handy: Menüknopf direkt unter der Statusleiste, links", s.btnRect.top === 47 && s.btnRect.left === 2, JSON.stringify(s.btnRect));
   check("Handy: Panel füllt das ganze iframe, Dokument scrollt nicht", s.hostH === 844 && s.docH === 844 && s.docScrollH === 844, `${s.hostH}/${s.docH}/${s.docScrollH}`);
   check("Handy: Tabelle reicht bis an den unteren Rand", s.content.bottom === 844, `bottom=${s.content.bottom}`);
   check("Handy: Ende der Tabelle hält den Home-Balken frei (12+34px)", s.contentPb === 46, `pb=${s.contentPb}`);
@@ -113,7 +113,7 @@ const STATE = `
   const d = await ev(`const d=r.querySelector("dialog.device"); const a=d.querySelector(".dlg-actions"); const b=d.getBoundingClientRect();
     return { open: d.open, top: b.top, bottom: b.bottom, maxH: getComputedStyle(d).maxHeight, pb: a ? parseFloat(getComputedStyle(a).paddingBottom) : null };`);
   console.log("Geräteansicht:", JSON.stringify(d));
-  check("Handy: Geräteansicht beginnt 56px unter der Statusleiste", d.open && Math.abs(d.top - (47 + 56)) < 1, JSON.stringify(d));
+  check("Handy: Geräteansicht beginnt 44px unter der Statusleiste", d.open && Math.abs(d.top - (47 + 44)) < 1, JSON.stringify(d));
   check("Handy: Geräteansicht reicht bis an den unteren Rand", Math.abs(d.bottom - 844) < 1, `bottom=${d.bottom}`);
   check("Handy: Knopfleiste der Geräteansicht hält den Home-Balken frei (16+34px)", d.pb === 50, `pb=${d.pb}`);
   await page.screenshot({ path: `${OUT}/e2e-own-phone-device.png` });
@@ -123,7 +123,7 @@ const STATE = `
   await ev(`r.querySelector(".gear-btn").click();`);
   await page.waitForTimeout(400);
   const st = await ev(`const d=r.querySelector("dialog.settings"); const b=d.getBoundingClientRect(); return { open: d.open, top: b.top, h: b.height };`);
-  check("Handy: Einstellungen beginnen 56px unter der Statusleiste", st.open && Math.abs(st.top - 103) < 1, JSON.stringify(st));
+  check("Handy: Einstellungen 44px unter der Statusleiste bis an den Rand", st.open && Math.abs(st.top - 91) < 1 && Math.abs(st.h - (844 - 91)) < 1, JSON.stringify(st));
   await ev(`r.querySelector("dialog.settings").close();`);
 
   // Filter-Blatt
@@ -131,7 +131,7 @@ const STATE = `
   await page.waitForTimeout(300);
   const f = await ev(`const d=r.querySelector("dialog.filters"); const b=d.getBoundingClientRect(); return { open: d.open, top: b.top, bottom: b.bottom, pb: parseFloat(getComputedStyle(d).paddingBottom) };`);
   check("Handy: Filter-Blatt hält den Home-Balken frei (18+34px)", f.open && f.pb === 52 && Math.abs(f.bottom - 844) < 1, JSON.stringify(f));
-  check("Handy: Filter-Blatt mind. 56px unter der Statusleiste", f.top >= 103 - 0.5, `top=${f.top}`);
+  check("Handy: Filter-Blatt mind. 44px unter der Statusleiste", f.top >= 91 - 0.5, `top=${f.top}`);
   await ev(`r.querySelector("dialog.filters").close();`);
 
   // HA ersetzt hass bei jeder Änderung: Panel bleibt, kein zweites Abo
@@ -146,9 +146,9 @@ const STATE = `
   // Breite Ansicht laut HA (narrow=false, Seitenleiste angedockt): Knopf weg, Abo beendet
   await page.evaluate(() => window.__setNarrow(false));
   await page.waitForTimeout(100);
-  const wide = await ev(`return { menu: el.hasAttribute("menu"), btn: getComputedStyle(r.querySelector(".ha-menu-btn")).display, brand: getComputedStyle(r.querySelector(".brand-icon")).display }`);
+  const wide = await ev(`return { menu: el.hasAttribute("menu"), btn: getComputedStyle(r.querySelector(".ha-menubar")).display === "flex" ? "grid" : "none", brand: getComputedStyle(r.querySelector(".brand-icon")).display }`);
   const unsubs = await page.evaluate(() => window.__noteUnsubs);
-  check("narrow=false: Menüknopf weg, Logo zurück, Abo beendet", !wide.menu && wide.btn === "none" && wide.brand !== "none" && unsubs === 1, JSON.stringify({ ...wide, unsubs }));
+  check("narrow=false: Menüknopf weg, Logo bleibt, Abo beendet", !wide.menu && wide.btn === "none" && wide.brand !== "none" && unsubs === 1, JSON.stringify({ ...wide, unsubs }));
   await page.evaluate(() => window.__setNarrow(true));
   await page.waitForTimeout(100);
   check("narrow=true: Menüknopf wieder da", await ev(`return el.hasAttribute("menu")`));

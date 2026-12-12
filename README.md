@@ -580,8 +580,8 @@ keeps the status bar at the top free itself, the table scrolls down to the
 bottom edge and its last row as well as the button bars of the dialogs stay
 above the home indicator; in landscape it keeps the side edges free. On a
 narrow screen such as the iOS/Android companion apps (or with the sidebar
-hidden) a menu button takes the place of the icon at the start of the
-toolbar; it opens Home Assistant's sidebar and shows a dot for pending
+hidden) a menu button sits in a bar of its own above the toolbar, as in the
+Device Panel; it opens Home Assistant's sidebar and shows a dot for pending
 notifications, like Home Assistant's own. There is no separate header bar
 with the title any more. On older versions (before 2026.9) the header bar
 above the panel — title and, on a narrow screen, the menu button with its

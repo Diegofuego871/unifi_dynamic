@@ -63,9 +63,6 @@ export const PANEL_CSS = `
           --udc-sb: env(safe-area-inset-bottom, 0px);
           --udc-dm: 48px;
           --udc-dt: 0px;
-          /* Zusätzlicher Abstand unter der Statusleiste (nur eigenes Panel
-             am Handy, 2.21.1) */
-          --udc-ht: 0px;
         }
         /* Eigenes Panel (2.21.0, handle_safe_area): Home Assistant zeichnet
            keinen Kopf und hält keine Abstände frei; es schreibt sie als
@@ -79,8 +76,8 @@ export const PANEL_CSS = `
           --udc-sb: var(--safe-area-inset-bottom, 0px);
           --udc-dm: calc(48px + var(--udc-st) + var(--udc-sb));
           box-sizing: border-box;
-          padding: calc(var(--udc-st) + var(--udc-ht))
-            var(--safe-area-inset-right, 0px) 0 var(--safe-area-inset-left, 0px);
+          padding: var(--udc-st) var(--safe-area-inset-right, 0px) 0
+            var(--safe-area-inset-left, 0px);
         }
         /* Fenster von unten (Handy) beginnen mindestens 18px unter der
            Statusleiste. */
@@ -88,14 +85,35 @@ export const PANEL_CSS = `
           :host {
             --udc-dt: calc(var(--udc-st) + 18px);
           }
-          /* Eigenes Panel am Handy (2.21.1, Wunsch des Nutzers mit
-             Bildschirmfoto 2026-12-12): Werkzeugleiste 20px tiefer, Fenster
-             von unten beginnen erst 56px unter der Statusleiste - beides
-             mit dem Daumen besser erreichbar. Der Raum darüber bleibt in
-             der Hintergrundfarbe. */
+          /* Eigenes Panel am Handy (2.21.2, wie im Device Panel): Fenster
+             beginnen 44px unter der Statusleiste, so hoch wie die Leiste
+             mit dem Menüknopf; der abgedunkelte Hintergrund bleibt dort
+             sichtbar. Das Kreuz rückt so in Reichweite des Daumens. */
           :host([own-head]) {
-            --udc-ht: 20px;
-            --udc-dt: calc(var(--udc-st) + 56px);
+            --udc-dt: calc(var(--udc-st) + 44px);
+          }
+          /* Geräteansicht, Einstellungen und Statistik dann über die
+             ganze Höhe darunter (wie im Device Panel), oben gerundet, unten
+             bis an den Rand. */
+          :host([own-head]) dialog.device,
+          :host([own-head]) dialog.settings,
+          :host([own-head]) dialog.stat-dlg {
+            margin: var(--udc-dt) 0 0;
+            height: calc(100% - var(--udc-dt));
+            max-height: calc(100% - var(--udc-dt));
+            border-radius: 22px 22px 0 0;
+          }
+          /* Feste Höhe: bei kurzem Inhalt (z.B. Gerät nicht mehr
+             vorhanden) bleibt die Knopfleiste trotzdem unten. */
+          :host([own-head]) dialog.device[open] {
+            display: flex;
+            flex-direction: column;
+          }
+          :host([own-head]) dialog.device[open] > * {
+            flex-shrink: 0;
+          }
+          :host([own-head]) dialog.device[open] > .dlg-actions {
+            margin-top: auto;
           }
         }
         svg {
@@ -115,18 +133,32 @@ export const PANEL_CSS = `
           height: 34px;
           border-radius: 9px;
         }
-        /* Menüknopf (eigenes Panel, 2.21.0): ersetzt das Logo, wenn Home
-           Assistant den Knopf auch zeigen würde (schmale Ansicht oder
-           ausgeblendete Seitenleiste). 44px Trefferfläche; die negativen
-           Ränder halten die Werkzeugleiste so hoch wie mit dem Logo und
-           setzen das Symbol bündig an den linken Rand des Inhalts. */
-        .ha-menu-btn {
+        /* Leiste mit dem Menüknopf (eigenes Panel, seit 2.21.2 wie im
+           Device Panel): eigene Zeile über der Werkzeugleiste, so klein wie
+           möglich (44px, die kleinste sichere Trefferfläche), in der
+           Hintergrundfarbe. Nur wenn Home Assistant den Knopf auch zeigen
+           würde (schmale Ansicht oder ausgeblendete Seitenleiste). */
+        .ha-menubar {
           display: none;
+          flex: 0 0 auto;
+          height: 44px;
+          align-items: center;
+          padding: 0 10px;
+        }
+        :host([menu]) .ha-menubar {
+          display: flex;
+        }
+        @media (max-width: 600px) {
+          .ha-menubar {
+            padding: 0 2px;
+          }
+        }
+        .ha-menu-btn {
+          display: grid;
           position: relative;
           flex: 0 0 auto;
           width: 44px;
           height: 44px;
-          margin: -5px -5px -5px -10px;
           padding: 0;
           border: none;
           border-radius: 50%;
@@ -139,12 +171,6 @@ export const PANEL_CSS = `
         .ha-menu-btn > svg {
           width: 24px;
           height: 24px;
-        }
-        :host([menu]) .ha-menu-btn {
-          display: grid;
-        }
-        :host([menu]) .brand-icon {
-          display: none;
         }
         @media (hover: hover) and (pointer: fine) {
           .ha-menu-btn:hover {

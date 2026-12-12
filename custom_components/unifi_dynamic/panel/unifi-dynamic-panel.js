@@ -590,8 +590,9 @@ class UnifiDynamicPanel extends HTMLElement {
 
   // Menüknopf (eigenes Panel): wie bei Home Assistant nur in der schmalen
   // Ansicht oder bei ausgeblendeter Seitenleiste, nie im Kioskmodus und nie,
-  // wenn die App die Seitenleiste selbst zeigt (hasSidebar). Er ersetzt dann
-  // das Logo in der Werkzeugleiste; der Punkt zeigt offene Mitteilungen.
+  // wenn die App die Seitenleiste selbst zeigt (hasSidebar). Er steht dann in
+  // einer eigenen Leiste über der Werkzeugleiste (wie im Device Panel); der
+  // Punkt zeigt offene Mitteilungen.
   _syncMenu() {
     const h = this._hass;
     const show = !!(
@@ -4472,12 +4473,12 @@ class UnifiDynamicPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>${PANEL_CSS}</style>
 
+      <div class="ha-menubar"><button type="button" class="ha-menu-btn" title="${this._escape(
+        t("haMenu")
+      )}" aria-label="${this._escape(t("haMenu"))}">${icon(
+        "menu"
+      )}<span class="ha-menu-dot"></span></button></div>
       <div class="toolbar">
-        <button type="button" class="ha-menu-btn" title="${this._escape(
-          t("haMenu")
-        )}" aria-label="${this._escape(t("haMenu"))}">${icon(
-          "menu"
-        )}<span class="ha-menu-dot"></span></button>
         <img
           class="brand-icon"
           src="${BRAND_ICON_URL}"

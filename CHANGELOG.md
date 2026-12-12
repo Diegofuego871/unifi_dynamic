@@ -5,6 +5,29 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.21.2] - 2026-12-12
+
+### Changed
+
+- **Menu button in its own bar, as in the Device Panel (own panel, Home
+  Assistant 2026.9 and later).** On a narrow screen the menu button now sits
+  alone in a 44 px bar directly below the status bar; the toolbar with icon,
+  search, filter and settings follows below it. The icon of the integration
+  stays in the toolbar. This replaces the 20 px gap of 2.21.1.
+- **Windows on the phone like in the Device Panel.** Device view, settings
+  and statistics start 44 px below the status bar (as high as the bar with the
+  menu button, the dimmed background stays visible there) and reach down to
+  the bottom edge, rounded at the top. The close button sits within reach of
+  the thumb. The button bar of the device view stays at the bottom even with
+  little content. The filter sheet starts at least 44 px below the status bar.
+  Older versions (iframe panel) and wider screens are unchanged.
+
+### Tests
+
+- `ownpanel-e2e` (51 checks): menu button in its own bar below the status
+  bar, icon stays, toolbar below the bar, windows 44 px below the status bar
+  down to the bottom edge. Red against 2.21.1.
+
 ## [2.21.1] - 2026-12-12
 
 ### Changed
@@ -1842,6 +1865,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.21.2]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.2
 [2.21.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.1
 [2.21.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.0
 [2.20.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.1
