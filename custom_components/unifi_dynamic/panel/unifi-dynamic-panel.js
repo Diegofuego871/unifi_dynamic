@@ -186,6 +186,7 @@ const ICONS = {
   verDownload: "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z",
   chevron: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
   drag: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
+  menu: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
   // Kopf des Statistik-Fensters: Verfügbarkeit (mdi:pulse), Antwortzeit
   // (mdi:timer-outline); WLAN nutzt "wifi", der Controller "hub".
   pulse: "M3,13H5.79L10.1,4.79L11.28,13.75L14.5,9.66L17.83,13H21V15H17L14.67,12.67L9.92,18.73L8.94,11.31L7,15H3V13Z",
@@ -333,6 +334,13 @@ class UnifiDynamicPanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._hass = null;
+    // Eigenes Panel (seit 2.21.0, entry.js): eigener Menüknopf und eigene
+    // Abstände; im iframe-Panel zeichnet Home Assistant beides.
+    this._ownHead = !!globalThis.__udcOwnHead;
+    // Schmale Ansicht laut Home Assistant (Eigenschaft narrow, nur im
+    // eigenen Panel gesetzt) und Abo der Mitteilungen für den Menüknopf.
+    this._haNarrow = false;
+    this._notesSub = null;
     // Alle Clients aller Hubs, und die in der Tabelle gezeigten (gewählter
     // Hub, siehe _applyHub).
     this._allClients = [];
@@ -508,8 +516,9 @@ class UnifiDynamicPanel extends HTMLElement {
     await this._saveUserPrefs();
   }
 
-  // Wird von panel.html gesetzt: das hass-Objekt des Elternfensters, beim
-  // Start und danach regelmässig neu (HA ersetzt es bei jeder Änderung).
+  // Im iframe-Panel von panel.html gesetzt (das hass-Objekt des
+  // Elternfensters, beim Start und danach regelmässig neu), im eigenen Panel
+  // von Home Assistant selbst bei jeder Änderung.
   set hass(hass) {
     const firstRun = !this._hass;
     this._hass = hass;
@@ -531,13 +540,37 @@ class UnifiDynamicPanel extends HTMLElement {
     // Entitätszustände im offenen Dialog aktuell halten.
     this._renderDialog();
     this._renderSettingsVersion();
+    this._syncMenu();
   }
 
   get hass() {
     return this._hass;
   }
 
+  // Eigenes Panel: Home Assistant setzt narrow (schmale Ansicht, dann zeigt
+  // es den Menüknopf), dazu panel und route als Eigenschaften.
+  set narrow(value) {
+    this._haNarrow = !!value;
+    this._syncMenu();
+  }
+
+  get narrow() {
+    return this._haNarrow;
+  }
+
   connectedCallback() {
+    // Home Assistant lädt entry.js über ein <script type="module">; dessen
+    // load-Ereignis kann vor dem Ende des await auf oberster Ebene kommen.
+    // Dann setzt es hass, narrow, panel und route auf das Element, bevor die
+    // Klasse definiert ist: als eigene Werte, die die Setter verdecken. Beim
+    // Aufwerten gehen sie darum einmal durch die Setter ("upgrade property").
+    for (const key of ["hass", "narrow", "panel", "route"]) {
+      if (Object.prototype.hasOwnProperty.call(this, key)) {
+        const value = this[key];
+        delete this[key];
+        this[key] = value;
+      }
+    }
     if (this._hass && !this._built) {
       this._buildStaticLayout();
       this._built = true;
@@ -548,10 +581,69 @@ class UnifiDynamicPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._unwatchNotes();
     this._stopPolling();
     this._watchParentLocation(false);
     document.removeEventListener("visibilitychange", this._onVisible);
     this._clearRetry();
+  }
+
+  // Menüknopf (eigenes Panel): wie bei Home Assistant nur in der schmalen
+  // Ansicht oder bei ausgeblendeter Seitenleiste, nie im Kioskmodus und nie,
+  // wenn die App die Seitenleiste selbst zeigt (hasSidebar). Er ersetzt dann
+  // das Logo in der Werkzeugleiste; der Punkt zeigt offene Mitteilungen.
+  _syncMenu() {
+    const h = this._hass;
+    const show = !!(
+      this._ownHead &&
+      h &&
+      !h.kioskMode &&
+      h.auth?.external?.config?.hasSidebar !== true &&
+      (this._haNarrow || h.dockedSidebar === "always_hidden")
+    );
+    if (show !== this.hasAttribute("menu")) this.toggleAttribute("menu", show);
+    if (show) this._watchNotes();
+    else this._unwatchNotes();
+  }
+
+  _watchNotes() {
+    const conn = this._hass?.connection;
+    if (this._notesSub || !conn?.subscribeMessage) return;
+    const notes = {};
+    const paint = () =>
+      this.shadowRoot
+        .querySelector(".ha-menu-btn")
+        ?.classList.toggle("has", Object.keys(notes).length > 0);
+    try {
+      this._notesSub = Promise.resolve(
+        conn.subscribeMessage(
+          (msg) => {
+            if (msg?.type === "removed") {
+              for (const id of Object.keys(msg.notifications || {})) delete notes[id];
+            } else {
+              Object.assign(notes, msg?.notifications || {});
+            }
+            paint();
+          },
+          { type: "persistent_notification/subscribe" }
+        )
+      ).catch(() => null);
+    } catch (err) {
+      this._notesSub = null;
+    }
+  }
+
+  _unwatchNotes() {
+    const sub = this._notesSub;
+    this._notesSub = null;
+    if (sub) sub.then((unsub) => (typeof unsub === "function" ? unsub() : null)).catch(() => null);
+    this.shadowRoot.querySelector(".ha-menu-btn")?.classList.remove("has");
+  }
+
+  // Der Menüknopf öffnet die Seitenleiste von Home Assistant: das Ereignis
+  // geht an das Element, Home Assistant leitet es aus dem iframe weiter.
+  _toggleMenu() {
+    this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
   }
 
   // Ist das Panel schon offen, wechselt HA bei einem Tipp auf eine weitere
@@ -4381,6 +4473,11 @@ class UnifiDynamicPanel extends HTMLElement {
       <style>${PANEL_CSS}</style>
 
       <div class="toolbar">
+        <button type="button" class="ha-menu-btn" title="${this._escape(
+          t("haMenu")
+        )}" aria-label="${this._escape(t("haMenu"))}">${icon(
+          "menu"
+        )}<span class="ha-menu-dot"></span></button>
         <img
           class="brand-icon"
           src="${BRAND_ICON_URL}"
@@ -4572,6 +4669,10 @@ class UnifiDynamicPanel extends HTMLElement {
         root.querySelector(".cols-btn").focus();
       }
     });
+
+    // Menüknopf (nur im eigenen Panel sichtbar, siehe _syncMenu).
+    this.toggleAttribute("own-head", this._ownHead);
+    root.querySelector(".ha-menu-btn").addEventListener("click", () => this._toggleMenu());
 
     // Hub-Auswahl und Einstellungen.
     root.querySelector(".hub-select").addEventListener("change", (ev) => {

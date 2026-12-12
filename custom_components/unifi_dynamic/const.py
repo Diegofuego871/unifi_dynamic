@@ -203,10 +203,13 @@ DATA_PUSH_IMAGE = "unifi_dynamic_push_image"
 # Aktionen (löschen, Ausnahmeliste) je Zeile. Einmal pro Home-Assistant-
 # Instanz registriert, nicht pro Config-Entry - bei mehreren UniFi-Hosts
 # erscheint trotzdem nur ein Menüeintrag, die Tabelle zeigt alle Hosts.
-# Als eingebautes iframe-Panel von Home Assistant, nicht als Custom Panel:
-# HA rendert dann selbst die Kopfzeile mit Menü-Button (inkl. Punkt für
-# Mitteilungen) und Safe-Area-Abstand, und die Seite im iframe hat eine
-# feste, von HA vorgegebene Höhe - siehe panel/panel.html.
+# Ab Home Assistant 2026.9 als eigenes Panel (panel_custom mit
+# handle_safe_area, seit 2.21.0): HA zeichnet keinen Kopf, das Panel reicht
+# bis an den unteren Rand und hält die Abstände (Statusleiste, Home-Balken)
+# selbst frei; den Menüknopf zeichnet es selbst. Ältere Versionen kennen
+# handle_safe_area nicht: dort wie bisher als eingebautes iframe-Panel, HA
+# rendert Kopfzeile mit Menü-Button und Safe-Area-Abstand selbst - siehe
+# panel/panel.html und panel/entry.js.
 PANEL_URL_PATH = "unifi-dynamic"
 PANEL_TITLE = "UniFi Dynamic Clients"
 PANEL_ICON = "mdi:lan-check"
@@ -215,12 +218,17 @@ PANEL_ICON = "mdi:lan-check"
 PANEL_CLIENT_URL_TEMPLATE = f"/{PANEL_URL_PATH}?entry={{entry_id}}&mac={{mac}}"
 PANEL_DIR = "panel"
 PANEL_HTML_FILE = "panel.html"
+# Einstieg des eigenen Panels (module_url) und Name des Elements darin.
+PANEL_ENTRY_FILE = "entry.js"
+PANEL_ELEMENT = "unifi-dynamic-panel"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
-# Versionsstempel als Cache-Buster an der Seiten-URL; panel.html reicht ihn
-# an den Import der JS-Datei weiter. Wird bei jeder Änderung an panel.html
-# oder am Panel-JS von Hand erhöht, unabhängig von der Integrationsversion.
-PANEL_VERSION = "59"
+# Versionsstempel als Cache-Buster an der Seiten-URL und am Einstieg;
+# panel.html und entry.js reichen ihn an alle Importe weiter. Wird bei jeder
+# Änderung an einer Datei unter panel/ von Hand erhöht, unabhängig von der
+# Integrationsversion.
+PANEL_VERSION = "60"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
+PANEL_MODULE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}?v={PANEL_VERSION}"
 
 DATA_PANEL_REGISTERED = "unifi_dynamic_panel_registered"
 DATA_WS_REGISTERED = "unifi_dynamic_ws_registered"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 
 from datetime import time as dt_time
@@ -12,7 +13,7 @@ from time import monotonic
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.components import frontend, websocket_api
+from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
@@ -63,8 +64,10 @@ from .const import (
     NEW_CLIENT_WAIT_INTERVAL,
     NEW_CLIENT_WAIT_TIMEOUT,
     PANEL_DIR,
+    PANEL_ELEMENT,
     PANEL_HTML_FILE,
     PANEL_ICON,
+    PANEL_MODULE_URL,
     PANEL_PAGE_URL,
     PANEL_STATIC_URL_PATH,
     PANEL_TITLE,
@@ -255,6 +258,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         if not hass.data.get(DOMAIN):
             update_check.async_stop_daily(hass)
+            statistics_cleanup.async_cancel_orphan_cleanup(hass)
             hass.services.async_remove(DOMAIN, SERVICE_PURGE_NOW)
             hass.services.async_remove(DOMAIN, SERVICE_REMOVE_CLIENT)
 
@@ -722,37 +726,74 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         _LOGGER.warning("%s nicht gefunden, Panel wird nicht registriert", html_path)
         return
 
+    own = handles_safe_area()
     try:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(PANEL_STATIC_URL_PATH, str(panel_dir), True)]
         )
-        # Eingebautes iframe-Panel statt Custom Panel: HA rendert darum
-        # herum seine eigene Kopfzeile (hass-subpage) mit dem echten
-        # Menü-Button inkl. Mitteilungs-Punkt und Safe-Area-Abstand, und
-        # das iframe füllt genau den Platz darunter. Ein Custom Panel
-        # bekommt beides nicht und musste es nachbauen - der eigene
-        # Menü-Button erreichte HA nie, und eine begrenzte Höhe für die
-        # Scrollfläche ergab sich nicht zuverlässig.
-        frontend.async_register_built_in_panel(
-            hass,
-            component_name="iframe",
-            sidebar_title=PANEL_TITLE,
-            sidebar_icon=PANEL_ICON,
-            frontend_url_path=PANEL_URL_PATH,
-            config={"url": PANEL_PAGE_URL},
-            # Konsistent mit den WebSocket-Befehlen, die alle
-            # @websocket_api.require_admin tragen: löschen und Ausnahmeliste
-            # sind destruktive Aktionen. Ohne dieses Flag sähe ein
-            # Nicht-Admin-Nutzer das Panel im Menü, bekäme aber bei jedem
-            # Aufruf - auch nur zum Anzeigen der Liste - einen
-            # Berechtigungsfehler.
-            require_admin=True,
-        )
+        # require_admin in beiden Fällen: konsistent mit den WebSocket-
+        # Befehlen, die alle @websocket_api.require_admin tragen (löschen und
+        # Ausnahmeliste sind destruktive Aktionen). Ohne dieses Flag sähe ein
+        # Nicht-Admin-Nutzer das Panel im Menü, bekäme aber bei jedem Aufruf
+        # - auch nur zum Anzeigen der Liste - einen Berechtigungsfehler.
+        if own:
+            # Eigenes Panel (seit 2.21.0, ab HA 2026.9): Ein iframe-Panel
+            # lässt HA seit 2026.8 absichtlich über dem Home-Balken enden;
+            # mit handle_safe_area reicht das Panel bis an den unteren Rand,
+            # hält die Abstände selbst frei und zeichnet seinen Menüknopf
+            # selbst. embed_iframe: das Panel läuft wie bisher in einem
+            # eigenen Dokument (eigene Stile, eigenes Scrollen); HA schreibt
+            # die Abstände als --safe-area-inset-* hinein und erzeugt das
+            # Element, sobald entry.js geladen ist.
+            await panel_custom.async_register_panel(
+                hass,
+                frontend_url_path=PANEL_URL_PATH,
+                webcomponent_name=PANEL_ELEMENT,
+                sidebar_title=PANEL_TITLE,
+                sidebar_icon=PANEL_ICON,
+                module_url=PANEL_MODULE_URL,
+                embed_iframe=True,
+                require_admin=True,
+                handle_safe_area=True,
+            )
+        else:
+            # HA vor 2026.9: eingebautes iframe-Panel wie bis 2.20.x. HA
+            # rendert darum herum seine eigene Kopfzeile (hass-subpage) mit
+            # dem echten Menü-Button inkl. Mitteilungs-Punkt und Safe-Area-
+            # Abstand, und das iframe füllt genau den Platz darunter.
+            frontend.async_register_built_in_panel(
+                hass,
+                component_name="iframe",
+                sidebar_title=PANEL_TITLE,
+                sidebar_icon=PANEL_ICON,
+                frontend_url_path=PANEL_URL_PATH,
+                config={"url": PANEL_PAGE_URL},
+                require_admin=True,
+            )
     except Exception as err:  # noqa: BLE001 - Panel ist optional, Setup darf nicht kippen
         _LOGGER.warning("Panel konnte nicht registriert werden: %s", err)
         return
 
-    _LOGGER.debug("Panel unter /%s registriert", PANEL_URL_PATH)
+    _LOGGER.debug(
+        "Panel unter /%s registriert (%s)",
+        PANEL_URL_PATH,
+        "eigenes Panel" if own else "iframe-Panel",
+    )
+
+
+def handles_safe_area() -> bool:
+    """
+    Kennt diese Version von HA eigene Panels, die die Abstände selbst
+    freihalten (handle_safe_area, ab 2026.9)?
+
+    Im Zweifel nein: dann das eingebaute iframe-Panel wie bis 2.20.x.
+    """
+    try:
+        return "handle_safe_area" in inspect.signature(
+            panel_custom.async_register_panel
+        ).parameters
+    except (TypeError, ValueError):
+        return False
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_TYPE_LIST_CLIENTS})

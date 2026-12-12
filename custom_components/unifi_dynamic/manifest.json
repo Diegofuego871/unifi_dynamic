@@ -11,6 +11,7 @@
   "dependencies": [
     "frontend",
     "http",
+    "panel_custom",
     "persistent_notification",
     "websocket_api"
   ],
@@ -21,5 +22,5 @@
   "requirements": [
     "icmplib>=3.0"
   ],
-  "version": "2.20.1"
+  "version": "2.21.0"
 }

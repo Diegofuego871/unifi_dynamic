@@ -5,6 +5,54 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.21.0] - 2026-12-12
+
+### Changed
+
+- **Own panel from Home Assistant 2026.9.** Since 2026.8 Home Assistant lets
+  an iframe panel end above the home indicator on purpose, so on the iPhone a
+  strip stayed empty below the table. From 2026.9 the integration registers
+  the panel as a custom panel with `handle_safe_area` (still in an iframe of
+  its own): it reaches from the top to the bottom edge of the screen and keeps
+  the safe areas free itself. The status bar at the top stays free, the table
+  scrolls down to the bottom edge, and its last row as well as the button bars
+  of the device view, the settings and the filter sheet stay above the home
+  indicator. In landscape the side edges stay free. Dialogs that slide up from
+  the bottom start at least 18 px below the status bar.
+- **Own menu button.** Home Assistant no longer draws a header bar above the
+  panel. On a narrow screen (Companion app) or with the sidebar hidden, a menu
+  button takes the place of the icon at the start of the toolbar. It opens the
+  sidebar of Home Assistant and shows a dot for pending notifications, like
+  Home Assistant's own button. It is never shown in kiosk mode or when the app
+  shows the sidebar itself. The title "UniFi Dynamic Clients" above the panel
+  is gone with the header bar.
+- **Older versions unchanged.** Home Assistant before 2026.9 does not know
+  `handle_safe_area`; there the panel stays the built-in iframe panel as up to
+  2.20.x, with Home Assistant's header bar and menu button.
+- The warning color of the active theme now also reaches the panel (it used
+  the default orange before).
+
+### Fixed
+
+- The cleanup of orphaned long-term statistics, planned 5 minutes after start
+  (2.18.0), is now cancelled when the last hub is unloaded before it ran.
+  Reloading after it ran does not plan it again.
+
+### Tests
+
+- New panel suite for the own panel (`ownpanel-e2e`, 49 checks): the simulator
+  now also loads the panel like Home Assistant 2026.10 (iframe written by Home
+  Assistant, `entry.js` as module, insets as `--safe-area-inset-*`). Checks
+  the insets on phone and in landscape, menu button and dot, forwarding to the
+  sidebar, kiosk mode, docked and hidden sidebar, the dialogs above the home
+  indicator, properties set before the element is defined, and that the
+  iframe panel stays as before. Red against 2.20.1.
+- Python tests for the registration (own panel with `handle_safe_area`,
+  iframe panel without it, unreadable signature, failing registration) and
+  for the planned cleanup of statistics. Red against 2.20.1.
+- CI runs the Python tests against Home Assistant 2026.2 (Python 3.13) and
+  2026.10 (Python 3.14), with pinned versions.
+
 ## [2.20.1] - 2026-12-09
 
 ### Fixed
@@ -1767,6 +1815,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.21.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.0
 [2.20.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.1
 [2.20.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.0
 [2.19.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.19.1

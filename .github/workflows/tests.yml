@@ -7,8 +7,20 @@ on:
 
 jobs:
   python:
-    name: Python (Home Assistant)
+    name: Python (Home Assistant ${{ matrix.homeassistant }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ältere Version: eingebautes iframe-Panel
+          - homeassistant: "2026.2"
+            python: "3.13"
+            requirements: requirements_test.txt
+          # Aktuelle Version: eigenes Panel (handle_safe_area, ab 2026.9)
+          - homeassistant: "2026.10"
+            python: "3.14"
+            requirements: requirements_test_current.txt
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -16,7 +28,7 @@ jobs:
       - name: Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python }}
 
       - name: Node.js (für die Prüfung der Panel-Texte)
         uses: actions/setup-node@v4
@@ -24,7 +36,7 @@ jobs:
           node-version: "22"
 
       - name: Abhängigkeiten
-        run: pip install pytest-homeassistant-custom-component
+        run: pip install -r ${{ matrix.requirements }}
 
       - name: Tests
         run: python -m pytest -q

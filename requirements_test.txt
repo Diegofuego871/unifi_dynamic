@@ -1,0 +1,4 @@
+# Testumgebung 1: Home Assistant 2026.2.3 (Python 3.13), ältere unterstützte
+# Version, eingebautes iframe-Panel. Feste Versionen: ein neuer Release ändert
+# die Home-Assistant-Version unter den Tests nicht unbemerkt.
+pytest-homeassistant-custom-component==0.13.316

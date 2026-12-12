@@ -1,6 +1,6 @@
 /**
  * Styles des Panels (Shadow DOM). Farben kommen über CSS-Variablen aus Home
- * Assistant (siehe panel.html); eigene Variablen beginnen mit --udc-.
+ * Assistant (siehe frame.js); eigene Variablen beginnen mit --udc-.
  */
 
 export const PANEL_CSS = `
@@ -54,6 +54,37 @@ export const PANEL_CSS = `
           --udc-ping2: #a37fe0;
           --udc-ping1: #e5625f;
           --udc-shadow: 0 10px 30px rgba(0,0,0,0.25);
+          /* Sicherheitsabstände (2.21.0): --udc-st oben (Statusleiste),
+             --udc-sb unten (Home-Balken), --udc-dm Abstand mittiger
+             Fenster zum Rand, --udc-dt Oberkante der Fenster von unten am
+             Handy. Im iframe-Panel hält Home Assistant oben frei; unten
+             gilt wie bis 2.20.x env(). */
+          --udc-st: 0px;
+          --udc-sb: env(safe-area-inset-bottom, 0px);
+          --udc-dm: 48px;
+          --udc-dt: 0px;
+        }
+        /* Eigenes Panel (2.21.0, handle_safe_area): Home Assistant zeichnet
+           keinen Kopf und hält keine Abstände frei; es schreibt sie als
+           --safe-area-inset-* in das Dokument des Panels. Oben die
+           Statusleiste in der Hintergrundfarbe, links und rechts die
+           Ränder (Querformat). Unten reicht die Tabelle bis an den Rand;
+           ihr Ende und die Knopfleisten der Fenster halten den Home-Balken
+           frei. */
+        :host([own-head]) {
+          --udc-st: var(--safe-area-inset-top, 0px);
+          --udc-sb: var(--safe-area-inset-bottom, 0px);
+          --udc-dm: calc(48px + var(--udc-st) + var(--udc-sb));
+          box-sizing: border-box;
+          padding: var(--udc-st) var(--safe-area-inset-right, 0px) 0
+            var(--safe-area-inset-left, 0px);
+        }
+        /* Fenster von unten (Handy) beginnen mindestens 18px unter der
+           Statusleiste. */
+        @media (max-width: 600px) {
+          :host {
+            --udc-dt: calc(var(--udc-st) + 18px);
+          }
         }
         svg {
           fill: currentColor;
@@ -71,6 +102,63 @@ export const PANEL_CSS = `
           width: 34px;
           height: 34px;
           border-radius: 9px;
+        }
+        /* Menüknopf (eigenes Panel, 2.21.0): ersetzt das Logo, wenn Home
+           Assistant den Knopf auch zeigen würde (schmale Ansicht oder
+           ausgeblendete Seitenleiste). 44px Trefferfläche; die negativen
+           Ränder halten die Werkzeugleiste so hoch wie mit dem Logo und
+           setzen das Symbol bündig an den linken Rand des Inhalts. */
+        .ha-menu-btn {
+          display: none;
+          position: relative;
+          flex: 0 0 auto;
+          width: 44px;
+          height: 44px;
+          margin: -5px -5px -5px -10px;
+          padding: 0;
+          border: none;
+          border-radius: 50%;
+          background: transparent;
+          color: var(--udc-text);
+          place-items: center;
+          cursor: pointer;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .ha-menu-btn > svg {
+          width: 24px;
+          height: 24px;
+        }
+        :host([menu]) .ha-menu-btn {
+          display: grid;
+        }
+        :host([menu]) .brand-icon {
+          display: none;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .ha-menu-btn:hover {
+            background: var(--udc-hover);
+          }
+        }
+        .ha-menu-btn:focus-visible {
+          outline: 2px solid var(--udc-primary);
+          outline-offset: 0;
+        }
+        /* Punkt für offene Mitteilungen, wie bei Home Assistant. */
+        .ha-menu-dot {
+          display: none;
+          position: absolute;
+          top: 7px;
+          right: 7px;
+          width: 12px;
+          height: 12px;
+          box-sizing: border-box;
+          border-radius: 50%;
+          background: var(--accent-color, #ff9800);
+          border: 2px solid var(--primary-background-color, #fff);
+          pointer-events: none;
+        }
+        .ha-menu-btn.has .ha-menu-dot {
+          display: block;
         }
         .search-wrap {
           position: relative;
@@ -440,6 +528,11 @@ export const PANEL_CSS = `
           .content {
             padding: 0 12px 12px;
           }
+        }
+        /* Eigenes Panel: die Tabelle scrollt bis an den unteren Rand, ihr
+           Ende bleibt über dem Home-Balken. */
+        :host([own-head]) .content {
+          padding-bottom: calc(12px + var(--udc-sb));
         }
         /* Die Tabelle selbst ist die "Karte": abgerundet über border-
            collapse: separate. Kein overflow auf einem Wrapper - der würde
@@ -1023,9 +1116,9 @@ export const PANEL_CSS = `
         dialog.filters {
           width: 100%;
           max-width: 100%;
-          max-height: 90%;
+          max-height: min(90%, calc(100% - var(--udc-dt)));
           margin: auto 0 0;
-          padding: 8px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+          padding: 8px 18px calc(18px + var(--udc-sb));
           box-sizing: border-box;
           border: none;
           border-radius: 20px 20px 0 0;
@@ -1112,7 +1205,7 @@ export const PANEL_CSS = `
         dialog.device,
         dialog.settings {
           width: min(640px, calc(100vw - 32px));
-          max-height: calc(100% - 48px);
+          max-height: calc(100% - var(--udc-dm));
           padding: 0;
           border: none;
           border-radius: 22px;
@@ -1131,7 +1224,7 @@ export const PANEL_CSS = `
              das unten verankerte Blatt bei jeder Änderung des Inhalts
              (Prüfung, Abschnitt auf/zu) und gibt kurz den Hintergrund frei. */
           dialog.settings {
-            height: 92%;
+            height: min(92%, calc(100% - var(--udc-dt)));
           }
           dialog.settings[open] {
             display: flex;
@@ -1147,7 +1240,7 @@ export const PANEL_CSS = `
           dialog.settings {
             width: 100%;
             max-width: 100%;
-            max-height: 92%;
+            max-height: min(92%, calc(100% - var(--udc-dt)));
             margin: auto 0 0;
             border-radius: 22px 22px 0 0;
           }
@@ -2532,7 +2625,7 @@ export const PANEL_CSS = `
           z-index: 2;
           display: flex;
           gap: 8px;
-          padding: 14px 22px calc(16px + env(safe-area-inset-bottom, 0px));
+          padding: 14px 22px calc(16px + var(--udc-sb));
           background: var(--udc-card);
           border-top: 1px solid var(--udc-divider);
         }
@@ -3111,7 +3204,7 @@ export const PANEL_CSS = `
         }
         dialog.conn-edit {
           width: min(440px, calc(100vw - 32px));
-          max-height: calc(100% - 48px);
+          max-height: calc(100% - var(--udc-dm));
           padding: 0;
           border: none;
           border-radius: 22px;
@@ -3297,7 +3390,7 @@ export const PANEL_CSS = `
         }
         dialog.stat-dlg {
           width: min(560px, calc(100vw - 32px));
-          max-height: calc(100% - 48px);
+          max-height: calc(100% - var(--udc-dm));
           padding: 0;
           border: none;
           border-radius: 22px;
@@ -3322,8 +3415,8 @@ export const PANEL_CSS = `
           dialog.stat-dlg {
             width: 100%;
             max-width: 100%;
-            height: 86%;
-            max-height: 86%;
+            height: min(86%, calc(100% - var(--udc-dt)));
+            max-height: min(86%, calc(100% - var(--udc-dt)));
             margin: auto 0 0;
             border-radius: 22px 22px 0 0;
           }

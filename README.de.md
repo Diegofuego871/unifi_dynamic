@@ -600,20 +600,35 @@ dasselbe Bild, das schon für Push-Meldungen ausgeliefert wird; scheitert
 das Laden, blendet es sich selbst aus, statt ein kaputtes Bild-Icon zu
 zeigen.
 
-Die Kopfzeile über dem Panel — Titel und, auf einem schmalen Bildschirm wie
-den iOS-/Android-Begleit-Apps, der Menü-Button zum Öffnen der Seitenleiste
-samt Punkt für offene Mitteilungen — ist die von Home Assistant selbst,
-dieselbe wie bei den eingebauten Panels. Darunter bleiben Suchfeld und
-Filter stehen; nur die Tabelle scrollt, nach oben/unten und auf dem Handy,
+Ab Home Assistant 2026.9 reicht das Panel wie die Seiten von Home Assistant
+vom oberen bis an den unteren Bildschirmrand: Am iPhone hält es oben die
+Statusleiste selbst frei, die Tabelle scrollt bis an den unteren Rand, und
+ihre letzte Zeile sowie die Knopfleisten der Fenster bleiben über dem
+Home-Balken; im Querformat hält es die seitlichen Ränder frei. Auf einem
+schmalen Bildschirm wie den iOS-/Android-Begleit-Apps (oder bei
+ausgeblendeter Seitenleiste) steht am Anfang der Werkzeugleiste statt des
+Icons ein Menü-Button; er öffnet die Seitenleiste von Home Assistant und
+zeigt wie dort einen Punkt für offene Mitteilungen. Eine eigene Kopfzeile
+mit dem Titel gibt es dann nicht mehr. Bei älteren Versionen (vor 2026.9)
+ist die Kopfzeile über dem Panel — Titel und, auf einem schmalen
+Bildschirm, der Menü-Button samt Punkt — die von Home Assistant selbst,
+dieselbe wie bei den eingebauten Panels. In beiden Fällen bleiben Suchfeld
+und Filter stehen; nur die Tabelle scrollt, nach oben/unten und auf dem Handy,
 wo nicht alle Spalten Platz haben, auch seitwärts. Die Spaltenüberschriften
 bleiben beim Scrollen nach unten oben stehen und laufen beim seitlichen
 Scrollen mit ihren Spalten mit.
 
-Technisch ist das Panel als eines der eingebauten iframe-Panels von Home
-Assistant registriert, das auf `panel/panel.html` in dieser Integration
-zeigt — derselbe Ansatz wie z.B. bei Orphan Cleaner. Home Assistant zeichnet
-die Kopfzeile um das iframe herum und gibt ihm eine feste Höhe, wodurch der
-Tabellenbereich überhaupt erst eigenständig scrollen kann. Die Seite darin
+Technisch ist das Panel ab Home Assistant 2026.9 als eigenes Panel
+(`panel_custom`) mit `embed_iframe` und `handle_safe_area` registriert: Home
+Assistant lädt `panel/entry.js` in ein eigenes iframe, erzeugt dort das
+Element des Panels und gibt ihm die Sicherheitsabstände mit; das Panel hält
+sie selbst frei. Ältere Versionen kennen `handle_safe_area` nicht; dort ist
+es als eines der eingebauten iframe-Panels von Home Assistant registriert,
+das auf `panel/panel.html` in dieser Integration zeigt — derselbe Ansatz wie
+z.B. bei Orphan Cleaner. Home Assistant zeichnet dann die Kopfzeile um das
+iframe herum. In beiden Fällen läuft das Panel in einem eigenen Dokument mit
+fester Höhe, wodurch der Tabellenbereich überhaupt erst eigenständig
+scrollen kann. Die Seite darin
 nutzt die bestehende, bereits angemeldete Verbindung von Home Assistant aus
 dem umgebenden Fenster (kein eigenes Login, kein Token) und übernimmt die
 Farben des aktiven Designs, passt sich also hellem und dunklem Modus an.

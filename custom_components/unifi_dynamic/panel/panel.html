@@ -29,29 +29,17 @@
 <body>
 <unifi-dynamic-panel></unifi-dynamic-panel>
 <script type="module">
-  // Home Assistant bettet diese Seite als eingebautes iframe-Panel ein
-  // (gleiche Herkunft, Sandbox mit allow-same-origin und allow-scripts).
+  // Home Assistant vor 2026.9 bettet diese Seite als eingebautes iframe-
+  // Panel ein (gleiche Herkunft, Sandbox mit allow-same-origin und
+  // allow-scripts); ab 2026.9 läuft das Panel als eigenes Panel (entry.js).
   // Die Seite baut keine eigene Verbindung auf, sondern nutzt das hass-
   // Objekt des Elternfensters: dieselbe, bereits angemeldete WebSocket-
   // Verbindung für callWS und dieselbe Sprache wie die HA-Oberfläche.
 
-  // Farben, die das Panel per var(--...) nutzt. CSS-Variablen erben nicht
-  // über die Dokumentgrenze eines iframes; ohne diese Übernahme wäre das
-  // Panel auch im dunklen Design hell.
-  const THEME_VARS = [
-    "--primary-background-color",
-    "--secondary-background-color",
-    "--card-background-color",
-    "--primary-text-color",
-    "--secondary-text-color",
-    "--disabled-text-color",
-    "--divider-color",
-    "--error-color",
-    "--primary-color",
-    "--success-color",
-    "--ha-font-family-body",
-    "--paper-font-body1_-_font-family",
-  ];
+  // Farben übernehmen: gemeinsam mit dem eigenen Panel (frame.js). Gleicher
+  // Cache-Buster wie an dieser Seite (?v=...).
+  const { watchTheme } = await import(`./frame.js${location.search}`);
+  watchTheme(window);
 
   function parentHass() {
     try {
@@ -61,29 +49,6 @@
       return null;
     }
   }
-
-  // Werte am iframe-Element im Elternfenster lesen statt am <html>: dort
-  // sind alle Variablen aufgelöst, die HA entlang des Pfads bis zum Panel
-  // setzt - genau die, die das Panel als Custom Panel geerbt hätte.
-  function syncTheme() {
-    let cs;
-    try {
-      const source = window.frameElement || window.parent.document.documentElement;
-      cs = window.parent.getComputedStyle(source);
-    } catch (err) {
-      return;
-    }
-    const style = document.documentElement.style;
-    for (const name of THEME_VARS) {
-      const value = cs.getPropertyValue(name).trim();
-      if (value) style.setProperty(name, value);
-      else style.removeProperty(name);
-    }
-    // Native Bedienelemente (Auswahllisten, Suchfeld) passend hell/dunkel.
-    style.colorScheme = cs.colorScheme || "";
-  }
-
-  syncTheme();
 
   // Gleicher Cache-Buster wie an dieser Seite (?v=...), damit nach einem
   // Update nie eine alte JS-Datei zur neuen Seite geladen wird. Erst nach
@@ -120,24 +85,8 @@
   }
 
   // HA ersetzt sein hass-Objekt bei jeder Änderung; regelmässig nachziehen
-  // hält Sprache und Verbindung aktuell. Ein Designwechsel in HA ändert
-  // Attribute am <html> des Elternfensters - der Observer übernimmt ihn
-  // sofort, das Intervall fängt alles andere ab.
-  setInterval(() => {
-    applyHass();
-    syncTheme();
-  }, 5000);
-
-  try {
-    const themeObserver = new MutationObserver(syncTheme);
-    themeObserver.observe(window.parent.document.documentElement, {
-      attributes: true,
-      attributeFilter: ["style", "class"],
-    });
-    window.addEventListener("pagehide", () => themeObserver.disconnect());
-  } catch (err) {
-    // Ohne Zugriff aufs Elternfenster bleibt es beim Intervall.
-  }
+  // hält Sprache und Verbindung aktuell.
+  setInterval(applyHass, 5000);
 </script>
 </body>
 </html>

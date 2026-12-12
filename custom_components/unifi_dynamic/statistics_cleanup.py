@@ -111,12 +111,29 @@ async def async_clear_orphaned(hass: HomeAssistant) -> int:
 
 @callback
 def async_schedule_orphan_cleanup(hass: HomeAssistant) -> None:
-    """Einmal pro Start (nicht je Hub) kurz nach dem Start aufräumen."""
-    if hass.data.get(_ORPHAN_KEY):
+    """
+    Einmal pro Start (nicht je Hub) kurz nach dem Start aufräumen.
+
+    hass.data[_ORPHAN_KEY]: Abbruch des Zeitgebers, solange er läuft; None,
+    sobald er gelaufen ist (dann auch nach einem Neuladen nicht noch einmal).
+    """
+    if _ORPHAN_KEY in hass.data:
         return
-    hass.data[_ORPHAN_KEY] = True
 
     async def _run(_now: datetime) -> None:
+        hass.data[_ORPHAN_KEY] = None
         await async_clear_orphaned(hass)
 
-    async_call_later(hass, _ORPHAN_DELAY, _run)
+    hass.data[_ORPHAN_KEY] = async_call_later(hass, _ORPHAN_DELAY, _run)
+
+
+@callback
+def async_cancel_orphan_cleanup(hass: HomeAssistant) -> None:
+    """
+    Beim Entladen des letzten Hubs: noch nicht gelaufenen Zeitgeber abbrechen
+    (seit 2.21.0). Wird die Integration wieder geladen, plant sie neu.
+    """
+    unsub = hass.data.get(_ORPHAN_KEY)
+    if unsub is not None:
+        unsub()
+        hass.data.pop(_ORPHAN_KEY, None)

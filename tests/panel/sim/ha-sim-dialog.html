@@ -17,6 +17,8 @@
     --error-color: #ef5350;
     --primary-color: #03a9f4;
     --success-color: #43a047;
+    --warning-color: #ff9800;
+    --accent-color: #ff5722;
     --header-height: 56px;
     --sim-safe-top: 47px; /* simuliert den iPhone-Safe-Area-Abstand */
   }
@@ -36,6 +38,13 @@
     height: calc(100% - var(--header-height) - var(--sim-safe-top) - 1px);
   }
   iframe { border: 0; display: block; width: 100%; height: 100%; }
+  /* ?own=1: eigenes Panel wie ha-panel-custom mit embed_iframe und
+     handle_safe_area (HA ab 2026.9): kein Kopf von HA, das iframe reicht
+     über den ganzen Bildschirm (100dvh), die Abstände stehen als
+     --safe-area-inset-* im Dokument des iframes. */
+  body.own .sim-toolbar { display: none; }
+  body.own .sim-content { height: 100%; }
+  body.own iframe { height: 100vh; height: 100dvh; }
 </style>
 </head>
 <body>
@@ -372,7 +381,58 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
       return {};
     },
   };
-  document.getElementById("panel-frame").src = "/unifi_dynamic/panel/panel.html?v=24";
+  // Verbindung für das Abo der Mitteilungen (Menüknopf des eigenen Panels).
+  window.__noteSubs = [];
+  window.__noteUnsubs = 0;
+  window.__pushNotes = (msg) => window.__noteSubs.forEach((cb) => cb(msg));
+  const qs = new URLSearchParams(location.search);
+  const ha0 = document.querySelector("home-assistant").hass;
+  ha0.connection = {
+    subscribeMessage: async (cb, msg) => {
+      (window.__noteSubCalls = window.__noteSubCalls || []).push(msg);
+      window.__noteSubs.push(cb);
+      // Wie HA: zuerst der aktuelle Stand
+      setTimeout(() => cb({ type: "current", notifications: { ...(window.__initialNotes || {}) } }), 0);
+      return () => { window.__noteUnsubs += 1; window.__noteSubs = window.__noteSubs.filter((x) => x !== cb); };
+    },
+  };
+  ha0.dockedSidebar = qs.get("sidebar") || "docked";
+  ha0.kioskMode = qs.get("kiosk") === "1";
+  if (qs.get("hassidebar") === "1") ha0.auth = { external: { config: { hasSidebar: true } } };
+  if (qs.get("notes") === "1") window.__initialNotes = { n1: { notification_id: "n1", title: "Test", message: "Erfunden" } };
+
+  if (qs.get("own") === "1") {
+    // Nachbau von ha-panel-custom (Frontend 20260930): iframe ohne Sandbox,
+    // HA schreibt ein Dokument mit seinem Lader hinein (sim/own-frame.js) und
+    // überträgt die Abstände in dieses Dokument.
+    document.body.classList.add("own");
+    const frame = document.getElementById("panel-frame");
+    frame.removeAttribute("sandbox");
+    const inset = (qs.get("inset") || "0,0,0,0").split(",").map((v) => `${Number(v) || 0}px`);
+    window.__syncSafeArea = () => {
+      const root = frame.contentWindow.document.documentElement;
+      root.style.setProperty("--safe-area-inset-top", inset[0]);
+      root.style.setProperty("--safe-area-inset-bottom", inset[1]);
+      root.style.setProperty("--safe-area-inset-left", inset[2] || "0px");
+      root.style.setProperty("--safe-area-inset-right", inset[3] || "0px");
+    };
+    window.__ownPanel = {
+      module_url: "/unifi_dynamic/panel/entry.js?v=24",
+      name: "unifi-dynamic-panel",
+      early: qs.get("early") === "1",
+    };
+    // narrow wie HA: schmale Ansicht bis 870px Breite
+    window.__narrow = qs.has("narrow") ? qs.get("narrow") === "1" : window.innerWidth <= 870;
+    window.__menuToggles = [];
+    window.__setProps = null;
+    window.__setNarrow = (v) => { window.__narrow = v; if (window.__setProps) window.__setProps({ narrow: v }); };
+    const doc = frame.contentWindow.document;
+    doc.open();
+    doc.write("<!doctype html><script src='/own-frame.js'><\/script>");
+    doc.close();
+  } else {
+    document.getElementById("panel-frame").src = "/unifi_dynamic/panel/panel.html?v=24";
+  }
 </script>
 </body>
 </html>

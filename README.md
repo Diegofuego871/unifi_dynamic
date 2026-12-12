@@ -574,19 +574,32 @@ appears at the start of the toolbar, next to the search box, reusing the
 image already served for push notifications; it hides itself rather than
 showing a broken-image icon if that fails to load.
 
-The header bar above the panel — title and, on a narrow screen such as the
-iOS/Android companion apps, the menu button that opens the sidebar,
-including its dot for pending notifications — is Home Assistant's own, the
-same one its built-in panels use. Below it, the search box and filters stay
-in place; only the table scrolls, up/down and, on a phone where not all
+On Home Assistant 2026.9 and later the panel reaches from the top to the
+bottom edge of the screen, like Home Assistant's own pages: on the iPhone it
+keeps the status bar at the top free itself, the table scrolls down to the
+bottom edge and its last row as well as the button bars of the dialogs stay
+above the home indicator; in landscape it keeps the side edges free. On a
+narrow screen such as the iOS/Android companion apps (or with the sidebar
+hidden) a menu button takes the place of the icon at the start of the
+toolbar; it opens Home Assistant's sidebar and shows a dot for pending
+notifications, like Home Assistant's own. There is no separate header bar
+with the title any more. On older versions (before 2026.9) the header bar
+above the panel — title and, on a narrow screen, the menu button with its
+dot — is Home Assistant's own, the same one its built-in panels use. In
+both cases the search box and filters stay in place; only the table scrolls, up/down and, on a phone where not all
 columns fit, sideways. The column headers stay at the top while scrolling
 down and move along with their columns when scrolling sideways.
 
-Technically the panel is registered as one of Home Assistant's built-in
-iframe panels, pointing at `panel/panel.html` inside this integration — the
-same approach as e.g. Orphan Cleaner. Home Assistant draws the header bar
-around the iframe and gives it a fixed height, which is what lets the table
-area scroll on its own. The page inside uses Home Assistant's existing,
+Technically the panel is registered on Home Assistant 2026.9 and later as a
+custom panel (`panel_custom`) with `embed_iframe` and `handle_safe_area`:
+Home Assistant loads `panel/entry.js` into an iframe of its own, creates the
+panel element there and passes the safe-area insets into it; the panel keeps
+them free itself. Older versions don't know `handle_safe_area`; there it is
+registered as one of Home Assistant's built-in iframe panels, pointing at
+`panel/panel.html` inside this integration — the same approach as e.g.
+Orphan Cleaner. Home Assistant then draws the header bar around the iframe.
+In both cases the panel runs in a document of its own with a fixed height,
+which is what lets the table area scroll on its own. The page inside uses Home Assistant's existing,
 already signed-in connection from the surrounding window (no separate login
 or token), and takes over the active theme's colors so it matches light and
 dark mode. The table itself is a self-contained Web Component with no
