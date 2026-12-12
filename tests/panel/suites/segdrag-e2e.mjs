@@ -204,6 +204,81 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
   await s.ctx.close();
 }
 
+
+// --- 5. Filter-Blatt: Variante D und am Griff herunterziehen (2.23.0) -------
+{
+  const s = await open("own=1&inset=47,34", PHONE);
+  const openSheet = async () => {
+    await s.ev(`r.querySelector('.filter-btn').click(); return 1`);
+    await s.page.waitForTimeout(350);
+  };
+  await openSheet();
+  const lay = await s.ev(`const d=r.querySelector('dialog.filters'); const dr=d.getBoundingClientRect();
+    const seen=[...d.querySelectorAll('[data-seg="f-seen"] > button')]; const conn=[...d.querySelectorAll('[data-seg="f-conn"] > button')];
+    return { clip: seen.some((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > dr.right - 1),
+      above: conn.every((b) => { const i=b.querySelector('svg').getBoundingClientRect(), t=b.querySelector('span').getBoundingClientRect(); return i.bottom <= t.top + 1; }),
+      noIcSeen: seen.every((b) => !b.querySelector('svg')) }`);
+  check("Filter-Blatt: \"Zuletzt gesehen\" passt ganz ins Blatt", !lay.clip, J(lay));
+  check("Filter-Blatt: Verbindung mit Symbol über dem Text, Zeitwerte ohne Symbol", lay.above && lay.noIcSeen, J(lay));
+
+  // Ziehen per Finger an einem Punkt (langsam, Schritte mit Pause)
+  const drag = async (sel, dy, { steps = 8, pause = 30, keep = false, cancel = false } = {}) => {
+    await s.ev(`const d=r.querySelector('dialog.filters'); const g=d.querySelector(${J(sel)}).getBoundingClientRect();
+      const o=(y) => ({ bubbles: true, composed: true, pointerId: 31, pointerType: 'touch', isPrimary: true, button: 0, clientX: g.left + g.width / 2, clientY: y });
+      window.__sd={ o, y0: g.top + g.height / 2, el: d.querySelector(${J(sel)}) };
+      window.__sd.el.dispatchEvent(new PointerEvent('pointerdown', o(window.__sd.y0))); return 1`);
+    for (let i = 1; i <= steps; i++) {
+      await s.ev(`const g=window.__sd; g.el.dispatchEvent(new PointerEvent('pointermove', g.o(g.y0 + ${dy} * ${i} / ${steps}))); return 1`);
+      if (pause) await s.page.waitForTimeout(pause);
+    }
+    if (!keep) await s.ev(`const g=window.__sd; g.el.dispatchEvent(new PointerEvent(${J(cancel ? "pointercancel" : "pointerup")}, g.o(g.y0 + ${dy}))); return 1`);
+  };
+  const ty = () => s.ev(`return new DOMMatrixReadOnly(getComputedStyle(r.querySelector('dialog.filters')).transform).m42`);
+  const isOpen = () => s.ev(`return r.querySelector('dialog.filters').open`);
+
+  await drag(".sheet-grab", 90, { keep: true });
+  const midY = await ty();
+  check("Blatt: folgt dem Finger am Griff nach unten", Math.abs(midY - 90) < 2, `y=${midY}`);
+  await s.ev(`const g=window.__sd; g.el.dispatchEvent(new PointerEvent('pointerup', g.o(g.y0 + 90))); return 1`);
+  await s.page.waitForTimeout(600);
+  check("Blatt: wenig gezogen (90px, langsam) federt zurück und bleibt offen", (await isOpen()) && Math.abs(await ty()) < 1, `y=${await ty()}`);
+
+  await drag(".sheet-grab", -80);
+  await s.page.waitForTimeout(600);
+  check("Blatt: nach oben gibt es kaum nach und bleibt offen", (await isOpen()) && Math.abs(await ty()) < 1);
+  await drag(".sheet-grab", -80, { keep: true });
+  check("Blatt: nach oben höchstens 12px", (await ty()) >= -12.5, `y=${await ty()}`);
+  await s.ev(`const g=window.__sd; g.el.dispatchEvent(new PointerEvent('pointerup', g.o(g.y0 - 80))); return 1`);
+  await s.page.waitForTimeout(600);
+
+  await drag(".sheet-grab", 260, { cancel: true });
+  await s.page.waitForTimeout(600);
+  check("Blatt: abgebrochene Geste schliesst nicht", (await isOpen()) && Math.abs(await ty()) < 1);
+
+  await drag(".sheet-grab", 260);
+  await s.page.waitForTimeout(450);
+  check("Blatt: weit am Griff heruntergezogen schliesst es", !(await isOpen()));
+  await openSheet();
+  check("Blatt: beim nächsten Öffnen wieder an seinem Platz", (await isOpen()) && Math.abs(await ty()) < 1);
+
+  await drag(".sheet-head h3", 60, { steps: 3, pause: 0 });
+  await s.page.waitForTimeout(450);
+  check("Blatt: mit Schwung an der Kopfzeile (60px schnell) schliesst es", !(await isOpen()));
+  await openSheet();
+
+  // Knopf in der Kopfzeile bleibt Knopf; Ziehen in einem Eingabefeld bewegt nichts
+  await s.ev(`r.querySelector('dialog.filters [data-fcol="name"]').value='x'; r.querySelector('dialog.filters [data-fcol="name"]').dispatchEvent(new Event('input', { bubbles: true })); return 1`);
+  await drag('[data-fcol="name"]', 200);
+  await s.page.waitForTimeout(450);
+  check("Blatt: Ziehen in einem Eingabefeld bewegt das Blatt nicht", (await isOpen()) && Math.abs(await ty()) < 1);
+  await s.ev(`r.querySelector('dialog.filters [data-fclear]').click(); return 1`);
+  await s.page.waitForTimeout(200);
+  check("Blatt: \"Alle entfernen\" in der Kopfzeile wirkt weiterhin", (await s.ev(`return r.querySelector('dialog.filters [data-fcol="name"]').value`)) === "" && (await isOpen()));
+  check("Blatt: Griff ist zum Ziehen gedacht (touch-action none)", (await s.ev(`return getComputedStyle(r.querySelector('dialog.filters .sheet-grab')).touchAction`)) === "none");
+  check("Blatt: keine Fehler", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} bestanden`);

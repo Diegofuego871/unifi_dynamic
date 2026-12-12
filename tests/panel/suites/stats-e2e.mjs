@@ -109,6 +109,10 @@ const lay = await f2.evaluate(() => {
     statWidths: statRects.map((x) => Math.round(x.width)),
     activeShadow: getComputedStyle(act).color,
     dotColor: getComputedStyle(root.querySelector(".dot.online")).backgroundColor,
+    // Variante D (2.23.0): Symbole statt Punkte, am Handy über dem Text
+    icFill: getComputedStyle(root.querySelector(".stats .st-ic.online svg")).fill,
+    icAbove: [...root.querySelectorAll(".stat")].every((b) => b.querySelector(".st-ic").getBoundingClientRect().bottom <= b.querySelector(".stat-row").getBoundingClientRect().top + 1),
+    statH: root.querySelector(".stats").getBoundingClientRect().height,
     vw: innerWidth,
   };
 });
@@ -119,6 +123,9 @@ check("Handy: drei Teile gleich breit", Math.max(...lay.statWidths) - Math.min(.
 check("Handy: Filter-Button neben dem Suchfeld", Math.abs(lay.conn.top - lay.search.top) < 6 && lay.conn.right <= lay.vw, JSON.stringify(lay.conn));
 check("Aktiver Teil mit Akzentfarbe aus dem Design (#03a9f4)", lay.activeShadow.includes("rgb(3, 169, 244)"), lay.activeShadow);
 check("Online-Punkt grün aus dem Design (#43a047)", lay.dotColor === "rgb(67, 160, 71)", lay.dotColor);
+check("Handy: Zähler mit Symbol über dem Text (Variante D)", lay.icAbove, JSON.stringify(lay.stats));
+check("Handy: Symbol \"online\" grün aus dem Design", lay.icFill === "rgb(67, 160, 71)", lay.icFill);
+check("Handy: Zählerleiste höher (>= 52px)", lay.statH >= 52, `h=${lay.statH}`);
 await m.page.screenshot({ path: `${OUT}/stats-mobile.png` });
 check("Mobile: keine JS-Fehler", m.errors.length === 0, m.errors.join(" | "));
 await m.ctx.close();
@@ -128,9 +135,12 @@ const d = await open({ viewport: { width: 1400, height: 900 } });
 const dl = await d.frame.evaluate(() => {
   const root = document.querySelector("unifi-dynamic-panel").shadowRoot;
   const r = (sel) => root.querySelector(sel).getBoundingClientRect();
-  return { toolbarH: r(".toolbar").height, tops: [".search-wrap", ".stats", ".reset-btn"].map((q) => Math.round(r(q).top + r(q).height / 2)), searchW: r(".search-wrap").width };
+  const b = root.querySelector('.stat[data-filter="online"]');
+  return { toolbarH: r(".toolbar").height, tops: [".search-wrap", ".stats", ".reset-btn"].map((q) => Math.round(r(q).top + r(q).height / 2)), searchW: r(".search-wrap").width,
+    icBefore: b.querySelector(".st-ic").getBoundingClientRect().right <= b.querySelector(".stat-row").getBoundingClientRect().left + 1 };
 });
 console.log("Desktop-Layout:", JSON.stringify(dl));
+check("Desktop: Symbol vor dem Text (Variante D, breit)", dl.icBefore);
 check("Desktop: alles in einer Zeile", Math.max(...dl.tops) - Math.min(...dl.tops) <= 2 && dl.toolbarH < 90, JSON.stringify(dl));
 await d.page.screenshot({ path: `${OUT}/stats-desktop.png` });
 await d.ctx.close();

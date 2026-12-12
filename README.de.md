@@ -283,8 +283,9 @@ Statusleiste die Geräte und wie viele davon online und offline sind — „40
 Geräte · ● 34 online · ○ 6 offline" — über alle Hosts hinweg. Sie dient
 zugleich als Online/Offline-Filter: ein Tipp auf „online" oder „offline"
 zeigt nur diese Geräte, ein erneuter Tipp auf den aktiven Teil wieder alle.
-Wie bei allen Reiterleisten im Panel (Filter-Blatt, Statistik-Fenster) ist
-der gewählte Teil eine Kapsel, die mit leichtem Nachfedern zum neuen Teil
+Die Teile tragen ein Symbol (am Handy über dem Text, auf breiten
+Bildschirmen davor). Wie bei allen Reiterleisten im Panel (Filter-Blatt,
+Statistik-Fenster) ist der gewählte Teil eine Kapsel, die mit leichtem Nachfedern zum neuen Teil
 gleitet; am Touchscreen lässt sie sich auch mit dem Finger greifen,
 hinüberziehen und über dem gewünschten Teil loslassen.
 
@@ -303,7 +304,8 @@ Filterzeile bleiben beim Scrollen stehen. Die Fusszeile zeigt, wie viele
 Clients gelistet sind und wann die Daten zuletzt geholt wurden. Auf dem
 Handy weicht die Filterzeile einem Filter-Button (mit der Zahl aktiver
 Filter), der ein Blatt mit denselben Feldern und dem Button „12 von 40
-Clients anzeigen" öffnet; die Alias-Spalte bleibt beim seitlichen Scrollen
+Clients anzeigen" öffnet (am Griff oder am Titel nach unten ziehen schliesst
+es); die Alias-Spalte bleibt beim seitlichen Scrollen
 stehen und zeigt Status-Punkt sowie Verbindung/Access Point unter dem Namen.
 
 „Spalten" in der Werkzeugleiste öffnet eine kleine Liste mit einem Schalter

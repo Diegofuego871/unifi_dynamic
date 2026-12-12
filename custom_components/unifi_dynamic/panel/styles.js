@@ -367,7 +367,8 @@ export const PANEL_CSS = `
           align-items: center;
           justify-content: center;
           gap: 7px;
-          padding: 6px 13px;
+          /* Höher (2.23.0, Variante D): 10px statt 6px */
+          padding: 10px 13px;
           border: none;
           border-radius: 9px;
           background: none;
@@ -377,6 +378,28 @@ export const PANEL_CSS = `
           line-height: 20px;
           cursor: pointer;
           white-space: nowrap;
+        }
+        /* Symbole der Zähler (2.23.0, Variante D): Gerät, online (Haken,
+           grün), offline (Kreuz, grau); breit vor dem Text, am Handy
+           darüber. */
+        .st-ic {
+          display: inline-flex;
+          flex: 0 0 auto;
+        }
+        .st-ic svg {
+          width: 18px;
+          height: 18px;
+        }
+        .st-ic.online svg {
+          fill: var(--udc-success);
+        }
+        .st-ic.offline svg {
+          fill: var(--udc-text3);
+        }
+        .stat-row {
+          display: inline-flex;
+          align-items: baseline;
+          gap: 7px;
         }
         .stat:hover {
           background: var(--udc-hover);
@@ -592,7 +615,13 @@ export const PANEL_CSS = `
           }
           .stat {
             flex: 1 1 0;
-            padding: 6px;
+            flex-direction: column;
+            gap: 2px;
+            padding: 8px 4px;
+            line-height: 18px;
+          }
+          .stat-row {
+            gap: 5px;
           }
           .toolbar-spacer,
           .reset-btn {
@@ -1296,14 +1325,25 @@ export const PANEL_CSS = `
           background: rgba(0,0,0,0.45);
         }
         .sheet-grab {
+          position: relative;
           width: 38px;
           height: 5px;
           margin: 0 auto 6px;
           border-radius: 3px;
           background: var(--udc-text3);
           opacity: 0.5;
+          cursor: grab;
+          touch-action: none;
+        }
+        /* Griff und Kopfzeile ziehen das Blatt nach unten (2.23.0); die
+           Trefferfläche des Griffs ist grösser als der Strich. */
+        .sheet-grab::after {
+          content: "";
+          position: absolute;
+          inset: -8px -90px -10px;
         }
         .sheet-head {
+          touch-action: none;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -1336,15 +1376,42 @@ export const PANEL_CSS = `
         }
         .seg button {
           flex: 1 1 auto;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
           white-space: nowrap;
-          padding: 7px 6px;
+          /* Höher (2.23.0, Variante D) */
+          padding: 11px 6px;
           border: none;
           border-radius: 8px;
           background: none;
           color: var(--udc-text2);
           font: inherit;
-          font-size: 13px;
+          font-size: 14px;
           cursor: pointer;
+        }
+        .seg button svg {
+          flex: 0 0 auto;
+          width: 18px;
+          height: 18px;
+        }
+        /* Umschalter im Filter-Blatt unter ihrer Beschriftung über die volle
+           Breite (2.23.0): "Zuletzt gesehen" mit vier Zeitwerten passte am
+           Handy nicht neben die Beschriftung. */
+        .sheet-row.seg-row {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+        .sheet-row.seg-row .seg button {
+          flex: 1 1 0;
+          min-width: 0;
+        }
+        /* Mit Symbol und mindestens drei Optionen: Symbol über dem Text. */
+        .seg.has-ic button {
+          flex-direction: column;
+          gap: 3px;
+          padding: 8px 4px;
         }
         .seg button.active {
           color: var(--udc-text);
@@ -1594,14 +1661,15 @@ export const PANEL_CSS = `
           letter-spacing: 0;
         }
         .avail-range button {
-          height: 26px;
-          padding: 0 11px;
+          /* Höher (2.23.0, Variante D): 32px statt 26px */
+          height: 32px;
+          padding: 0 14px;
           border: none;
           border-radius: 99px;
           background: none;
           color: var(--udc-text2);
           font: inherit;
-          font-size: 12px;
+          font-size: 13px;
           white-space: nowrap;
           cursor: pointer;
         }
@@ -3602,7 +3670,8 @@ export const PANEL_CSS = `
           align-items: center;
           justify-content: center;
           gap: 6px;
-          padding: 8px 6px;
+          /* Höher (2.23.0, Variante D) */
+          padding: 12px 6px;
           border: none;
           border-radius: 9px;
           background: transparent;
@@ -3629,6 +3698,16 @@ export const PANEL_CSS = `
           display: none;
         }
         @media (max-width: 600px) {
+          /* Handy: Symbol über dem Text (2.23.0, Variante D) */
+          .stat-tab {
+            flex-direction: column;
+            gap: 3px;
+            padding: 9px 4px;
+          }
+          .stat-tab svg {
+            width: 20px;
+            height: 20px;
+          }
           .stat-tab .lg {
             display: none;
           }

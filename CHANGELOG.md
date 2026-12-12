@@ -5,6 +5,41 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.23.0] - 2026-12-12
+
+### Added
+
+- **Drag the filter sheet down to close it.** The handle at the top of the
+  filter sheet on the phone suggested it, now it works: grab the handle (or
+  the title row) and drag the sheet down. It follows the finger; released
+  after more than 30% of its height (at most 120 px) or with a flick it slides
+  out and closes, otherwise it springs back. Upwards it gives only a little.
+  The "Clear all" button in the title row stays a button, and dragging in an
+  input field does not move the sheet.
+
+### Changed
+
+- **Taller tab bars with icons (variant D of the mockup).** The tab bars are
+  a bit taller. The counters in the toolbar carry an icon (device, a green
+  check for online, a grey cross for offline, instead of the dots), as does
+  the connection filter in the filter sheet (all, Wi-Fi, cable). On a phone
+  the icon sits above the text, on wider screens before it. The statistics
+  tabs put their icon above the text on a phone as well. Time values (last
+  seen, 24 h / 7 days / 30 days) stay without icons.
+- In the filter sheet the switches for connection and last seen now sit
+  below their label over the full width. "Last seen" with four values was
+  too tight next to its label on a phone and got cut off on the right.
+
+### Tests
+
+- `segdrag-e2e` (47 checks): drag the sheet by handle and title (follows the
+  finger, springs back when dragged a little, closes when dragged far or
+  flicked, hardly moves upwards, a cancelled gesture does not close, back in
+  place when opened again), input fields and the "Clear all" button
+  unaffected, "Last seen" fits, icons above the text and none for time
+  values. `stats-e2e`: icons above the text on a phone and before it on a
+  computer, green online icon, taller bar. Red against 2.22.0.
+
 ## [2.22.0] - 2026-12-12
 
 ### Added
@@ -1914,6 +1949,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.23.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.22.0
 [2.21.3]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.3
 [2.21.2]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.2

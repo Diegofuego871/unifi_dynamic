@@ -277,8 +277,9 @@ a status bar counts the devices and how many of them are online and
 offline — "40 devices · ● 34 online · ○ 6 offline" — across all hosts. It
 doubles as the online/offline filter: tapping "online" or "offline" shows
 only those devices, tapping the active part again goes back to all.
-Like every tab bar in the panel (filter sheet, statistics window), the
-selected part is a capsule that slides to the new part with a slight
+The parts carry an icon (above the text on a phone, before it on wider
+screens). Like every tab bar in the panel (filter sheet, statistics window),
+the selected part is a capsule that slides to the new part with a slight
 bounce; on a touch screen it can also be grabbed with the finger, dragged
 across and released over the part to choose.
 
@@ -295,7 +296,8 @@ are looking at — but not the search or the online/offline choice itself
 filter row stay in place while scrolling. The footer shows how many clients
 are listed and when the data was last refreshed. On a phone the filter row
 gives way to a filter button (with the number of active filters) that opens
-a sheet with the same fields and a "Show 12 of 40 clients" button; the alias
+a sheet with the same fields and a "Show 12 of 40 clients" button (drag the
+sheet down by its handle or title to close it); the alias
 column stays put when scrolling sideways and shows the status dot and
 connection/access point below the name.
 

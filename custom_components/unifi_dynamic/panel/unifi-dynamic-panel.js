@@ -188,6 +188,9 @@ const ICONS = {
   chevron: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
   drag: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
   menu: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
+  // Reiter mit Symbol (2.23.0, Variante D): Liste, Haken, Kreuz im Kreis
+  listAll: "M3,4H7V8H3V4M9,5V7H21V5H9M3,10H7V14H3V10M9,11V13H21V11H9M3,16H7V20H3V16M9,17V19H21V17H9",
+  closeCircle: "M12,2C17.53,2 22,6.47 22,12C22,17.53 17.53,22 12,22C6.47,22 2,17.53 2,12C2,6.47 6.47,2 12,2M15.59,7L12,10.59L8.41,7L7,8.41L10.59,12L7,15.59L8.41,17L12,13.41L15.59,17L17,15.59L13.41,12L17,8.41L15.59,7Z",
   // Kopf des Statistik-Fensters: Verfügbarkeit (mdi:pulse), Antwortzeit
   // (mdi:timer-outline); WLAN nutzt "wifi", der Controller "hub".
   pulse: "M3,13H5.79L10.1,4.79L11.28,13.75L14.5,9.66L17.83,13H21V15H17L14.67,12.67L9.92,18.73L8.94,11.31L7,15H3V13Z",
@@ -4426,13 +4429,15 @@ class UnifiDynamicPanel extends HTMLElement {
           placeholder="${esc(ph || t("filterPlaceholder"))}" value="${esc(
             this._colFilters[key] || ""
           )}" autocomplete="off" spellcheck="false" /></label>`;
-    const seg = (col, label, options, current) => `<div class="sheet-row">${esc(label)}
-        <div class="seg udc-seg" data-seg="f-${col}" role="group">${options
+    // Umschalter mit Kapsel; Symbole nur, wenn jede Option eines hat
+    // (Zeitwerte bleiben ohne, 2.23.0).
+    const seg = (col, label, options, current) => `<div class="sheet-row seg-row">${esc(label)}
+        <div class="seg udc-seg${options.every((o) => o[2]) ? " has-ic" : ""}" data-seg="f-${col}" role="group">${options
           .map(
-            ([value, l]) =>
+            ([value, l, ic]) =>
               `<button data-fseg="${col}" data-value="${value}" class="${
                 value === current ? "active" : ""
-              }">${esc(l)}</button>`
+              }">${ic ? icon(ic) : ""}<span>${esc(l)}</span></button>`
           )
           .join("")}</div></div>`;
     sheet.innerHTML = `<div class="sheet-grab"></div>
@@ -4444,7 +4449,7 @@ class UnifiDynamicPanel extends HTMLElement {
       ${text("mac", t("colMac"))}
       ${text("essid", t("colSsid"))}
       ${text("ap_name", t("colAp"))}
-      ${seg("conn", t("colConn"), [["all", t("optAll")], ["wireless", t("connWireless")], ["wired", t("connWired")]], this._connFilter)}
+      ${seg("conn", t("colConn"), [["all", t("optAll"), "listAll"], ["wireless", t("connWireless"), "wifi"], ["wired", t("connWired"), "eth"]], this._connFilter)}
       ${seg("seen", t("colSeen"), [["all", t("optAll")], ["1h", t("seen1h")], ["24h", t("seen24h")], ["7d", t("seen7d")]], this._seenFilter)}
       <div class="sheet-sec">${esc(t("columnsTitle"))}</div>
       <div class="sheet-cols">${this._columnTogglesHtml("data-fcolvis")}</div>
@@ -4470,6 +4475,73 @@ class UnifiDynamicPanel extends HTMLElement {
     this._renderHeader();
     this._renderRows();
     this._savePrefs();
+  }
+
+  // Filter-Blatt am Griff oder an der Kopfzeile nach unten ziehen schliesst
+  // es (2.23.0, Wunsch des Nutzers: der Griff lädt dazu ein). Das Blatt folgt
+  // dem Finger; losgelassen nach mehr als 30% seiner Höhe (höchstens 120px)
+  // oder mit Schwung gleitet es hinaus und schliesst, sonst federt es zurück.
+  // Nach oben gibt es nur wenig nach. Knöpfe in der Kopfzeile bleiben Knöpfe.
+  _bindSheetDrag(sheet) {
+    let g = null;
+    const reduced = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    sheet.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      if (!ev.target.closest?.(".sheet-grab, .sheet-head") || ev.target.closest("button, input, select")) return;
+      const now = performance.now();
+      g = { id: ev.pointerId, y0: ev.clientY, dy: 0, v: 0, moved: false, lastY: ev.clientY, lastT: now };
+      try {
+        sheet.setPointerCapture(ev.pointerId);
+      } catch (err) {
+        // nur Komfort
+      }
+    });
+    sheet.addEventListener("pointermove", (ev) => {
+      if (!g || ev.pointerId !== g.id) return;
+      const dy = ev.clientY - g.y0;
+      if (!g.moved && Math.abs(dy) < 4) return;
+      g.moved = true;
+      g.dy = dy > 0 ? dy : Math.max(-12, dy / 4);
+      const now = performance.now();
+      g.v = (ev.clientY - g.lastY) / Math.max(1, now - g.lastT);
+      g.lastY = ev.clientY;
+      g.lastT = now;
+      sheet.classList.add("dragging");
+      sheet.style.transition = "none";
+      sheet.style.transform = `translateY(${g.dy}px)`;
+    });
+    const end = (ev, cancel) => {
+      if (!g || ev.pointerId !== g.id) return;
+      const { dy, v, moved } = g;
+      g = null;
+      try {
+        sheet.releasePointerCapture(ev.pointerId);
+      } catch (err) {
+        // schon frei
+      }
+      if (!moved) return;
+      this._sheetDragEnd = Date.now();
+      sheet.classList.remove("dragging");
+      const h = sheet.offsetHeight;
+      const close = !cancel && (dy > Math.min(120, h * 0.3) || (v > 0.6 && dy > 30));
+      if (close && reduced()) {
+        sheet.close();
+      } else if (close) {
+        sheet.style.transition = "transform 0.22s ease-in";
+        sheet.style.transform = `translateY(${h + 40}px)`;
+        window.setTimeout(() => sheet.close(), 220);
+      } else {
+        sheet.style.transition = reduced() ? "none" : "transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1)";
+        sheet.style.transform = "translateY(0px)";
+      }
+    };
+    sheet.addEventListener("pointerup", (ev) => end(ev, false));
+    sheet.addEventListener("pointercancel", (ev) => end(ev, true));
+    // Beim nächsten Öffnen wieder an seinem Platz
+    sheet.addEventListener("close", () => {
+      sheet.style.transform = "";
+      sheet.style.transition = "";
+    });
   }
 
   // Toolbar, Tabellenkopf und Grundgerüst stehen fest; nur der <tbody>
@@ -4511,18 +4583,19 @@ class UnifiDynamicPanel extends HTMLElement {
         </button>
         <div class="stats udc-seg" data-seg="stats" role="group" aria-label="${this._escape(t("statsGroup"))}">
           <button class="stat" data-filter="all" title="${this._escape(t("statShowAll"))}">
-            <span class="stat-num" data-count="all">–</span>
-            <span class="stat-label" data-label="all">${this._escape(t("statTotal")(0))}</span>
+            <span class="st-ic all">${icon("device")}</span>
+            <span class="stat-row"><span class="stat-num" data-count="all">–</span>
+            <span class="stat-label" data-label="all">${this._escape(t("statTotal")(0))}</span></span>
           </button>
           <button class="stat" data-filter="online" title="${this._escape(t("statShowOnline"))}">
-            <span class="dot online"></span>
-            <span class="stat-num" data-count="online">–</span>
-            <span class="stat-label">${this._escape(t("statOnline"))}</span>
+            <span class="st-ic online">${icon("verOk")}</span>
+            <span class="stat-row"><span class="stat-num" data-count="online">–</span>
+            <span class="stat-label">${this._escape(t("statOnline"))}</span></span>
           </button>
           <button class="stat" data-filter="offline" title="${this._escape(t("statShowOffline"))}">
-            <span class="dot offline"></span>
-            <span class="stat-num" data-count="offline">–</span>
-            <span class="stat-label">${this._escape(t("statOffline"))}</span>
+            <span class="st-ic offline">${icon("closeCircle")}</span>
+            <span class="stat-row"><span class="stat-num" data-count="offline">–</span>
+            <span class="stat-label">${this._escape(t("statOffline"))}</span></span>
           </button>
         </div>
         <span class="toolbar-spacer"></span>
@@ -4714,6 +4787,7 @@ class UnifiDynamicPanel extends HTMLElement {
       else sheet.setAttribute("open", "");
     });
     this._bindColumnDrag(sheet);
+    this._bindSheetDrag(sheet);
     sheet.addEventListener("change", (ev) => {
       const key = ev.target.dataset && ev.target.dataset.fcolvis;
       if (key) this._setColumnVisible(key, ev.target.checked);
@@ -4726,8 +4800,10 @@ class UnifiDynamicPanel extends HTMLElement {
       this._updateSheetApply();
     });
     sheet.addEventListener("click", (ev) => {
-      // Klick auf den Hintergrund schliesst.
+      // Klick auf den Hintergrund schliesst; nicht der Klick, den der
+      // Browser nach dem Ziehen am Griff schickt (er träfe das Blatt).
       if (ev.target === sheet) {
+        if (Date.now() - (this._sheetDragEnd || 0) < 400) return;
         const r = sheet.getBoundingClientRect();
         if (ev.clientY < r.top || ev.clientY > r.bottom || ev.clientX < r.left || ev.clientX > r.right) {
           sheet.close();
