@@ -119,7 +119,8 @@ const state = (f) => ev(f, `const n=(k)=>r.querySelector('[data-count="'+k+'"]')
   await ev(f, `r.querySelector(".content").scrollLeft=300`);
   await p.waitForTimeout(100);
   const g = await ev(f, `const c=r.querySelector(".content").getBoundingClientRect();const td=r.querySelector("tbody td").getBoundingClientRect();return {c:c.left,td:td.left,sl:r.querySelector(".content").scrollLeft}`);
-  check("Handy: Alias-Spalte bleibt stehen", g.sl > 100 && Math.abs(g.td - g.c) < 2, JSON.stringify(g));
+  // Seit 2.21.3 an der Ruheposition (Rand 12px + Tabellenkante), nicht am Bildschirmrand
+  check("Handy: Alias-Spalte bleibt stehen", g.sl > 100 && Math.abs(g.td - g.c - 13) < 0.5, JSON.stringify(g));
   await ctx.close();
 }
 await b.close(); process.exit(ok ? 0 : 1);

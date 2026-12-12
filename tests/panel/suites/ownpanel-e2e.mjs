@@ -91,6 +91,18 @@ const STATE = `
   check("Handy: letzte Zeile ganz unten über dem Home-Balken", last <= 844 - 34, `bottom=${last}`);
   await ev(`r.querySelector(".content").scrollTop=0;`);
 
+  // Alias-Spalte bleibt beim seitlichen Scrollen an ihrer Ruheposition
+  // (2.21.3): kein Springen um den Rand von 12px, der Rand bleibt abgedeckt
+  const side = await ev(`const c=r.querySelector(".content"); const td=()=>r.querySelector("tbody tr[data-key] td:first-child"); const th=()=>r.querySelector("thead tr.head-row th:first-child");
+    c.scrollLeft=0; const rest=[td().getBoundingClientRect().left, th().getBoundingClientRect().left];
+    c.scrollLeft=6; const small=[td().getBoundingClientRect().left, th().getBoundingClientRect().left];
+    c.scrollLeft=300; const far=[td().getBoundingClientRect().left, th().getBoundingClientRect().left, c.scrollLeft];
+    const shadow=getComputedStyle(td()).boxShadow; c.scrollLeft=0;
+    return { rest, small, far, shadow };`);
+  check("Handy: Alias-Spalte steht beim seitlichen Scrollen still (Rand 12px + Tabellenkante bleibt)",
+    side.far[2] > 0 && [...side.rest, ...side.small, side.far[0], side.far[1]].every((x) => x === 13), JSON.stringify(side));
+  check("Handy: Rand links der Alias-Spalte in Hintergrundfarbe abgedeckt", side.shadow.includes("rgb(17, 17, 17)"), side.shadow);
+
   // Mitteilungen: entfernt -> Punkt weg, neu -> Punkt wieder da
   await page.evaluate(() => window.__pushNotes({ type: "removed", notifications: { n1: {} } }));
   const off = await ev(`return r.querySelector(".ha-menu-btn").classList.contains("has")`);

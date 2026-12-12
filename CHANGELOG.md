@@ -5,6 +5,26 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.21.3] - 2026-12-12
+
+### Fixed
+
+- **Alias column no longer jumps when scrolling sideways on the phone.** The
+  first column stayed in place while the table scrolled sideways, but it
+  stuck to the very edge of the screen, while at rest it sits next to the
+  12 px margin. Swiping back and forth therefore moved it by these 12 px. It
+  now stays exactly where it sits at rest, with the margin to its left kept
+  in the background color (the other columns no longer show through there),
+  and the rounded corners of the table look the same at rest and while
+  scrolling. Applies to both kinds of panel.
+
+### Tests
+
+- `ownpanel-e2e`, `iframe-e2e`, `filters-e2e`: the alias column keeps its
+  position at rest, slightly and far scrolled, and its margin is covered. Red
+  against 2.21.2 (the two older checks expected the column at the screen
+  edge).
+
 ## [2.21.2] - 2026-12-12
 
 ### Changed
@@ -1865,6 +1885,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.21.3]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.3
 [2.21.2]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.2
 [2.21.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.1
 [2.21.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.0

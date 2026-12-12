@@ -140,7 +140,8 @@ check("Werkzeugleiste unverändert (Position + volle Breite)",
   `top=${after.toolbar.top} left=${after.toolbar.left} w=${after.toolbar.width}`);
 check("Kopfzeile bleibt oben in .content (vertikal fixiert)", Math.abs(after.th.top - after.contentRect.top) < 1, `th=${after.th.top} content=${after.contentRect.top}`);
 check("Kopfzeile läuft horizontal mit ihrer Spalte mit", after.th.left < base.th.left - 50, `vorher=${base.th.left} nachher=${after.th.left}`);
-check("Alias-Spalte bleibt beim Querscrollen stehen (Handy)", Math.abs(after.th1.left) < 1.5, `links=${after.th1.left}`);
+// Seit 2.21.3 an der Ruheposition (Rand 12px + Tabellenkante), ohne Sprung
+check("Alias-Spalte bleibt beim Querscrollen an ihrer Ruheposition stehen (Handy)", after.th1.left === base.th1.left && after.th1.left === 13, `vorher=${base.th1.left} nachher=${after.th1.left}`);
 
 await page.screenshot({ path: `${OUT}/e2e-mobile-scrolled.png` });
 

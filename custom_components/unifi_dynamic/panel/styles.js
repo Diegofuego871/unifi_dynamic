@@ -872,15 +872,58 @@ export const PANEL_CSS = `
           thead tr.head-row th {
             border-bottom: 1px solid var(--udc-divider);
           }
-          /* left: -12px = minus Innenabstand von .content: die Spalte
-             klebt am Bildschirmrand, nicht 12px daneben - sonst scrollen
-             die übrigen Spalten in diesem Streifen sichtbar vorbei. Im
-             Ruhezustand wirkt sticky nicht, die Spalte sitzt normal. */
+          /* left: 1px (seit 2.21.3, Wunsch des Nutzers): die Spalte bleibt
+             beim seitlichen Scrollen genau dort, wo sie in Ruhe steht (Rand
+             von .content plus 1px Kante der Tabelle). Bis 2.21.2 klebte sie am
+             Bildschirmrand (left: -12px) und sprang beim Hin- und
+             Herwischen um diese 12px. Die Schatten: rechts die Trennlinie,
+             links die Kante der Tabelle, darunter ein Streifen in der
+             Hintergrundfarbe, der die vorbeiscrollenden Spalten im Rand
+             verdeckt. */
           thead tr.head-row th:first-child,
           tbody td:first-child {
             position: sticky;
-            left: -12px;
-            box-shadow: 1px 0 0 var(--udc-divider);
+            left: 1px;
+            box-shadow:
+              1px 0 0 var(--udc-divider),
+              -1px 0 0 var(--udc-divider),
+              -13px 0 0 var(--primary-background-color, #fff);
+          }
+          /* Abgerundete Ecken der Tabelle (oben und unten links): dort ist
+             auch der Schatten gerundet und liesse die vorbeiscrollenden
+             Zellen als Bogen durchscheinen. Ein Feld in der
+             Hintergrundfarbe deckt die Ecke ab, ausser dem Viertelkreis
+             der Zelle und ihrer Kante. z-index -1: unter dem Inhalt der
+             Zelle, aber über ihrem Hintergrund und Schatten. */
+          thead tr.head-row th:first-child::before,
+          tbody tr:last-child td:first-child::before {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            left: -13px;
+            width: 29px;
+            height: 17px;
+            pointer-events: none;
+          }
+          thead tr.head-row th:first-child::before {
+            top: -1px;
+            background: radial-gradient(
+              circle at 29px 17px,
+              transparent 15.5px,
+              var(--udc-divider) 16px,
+              var(--udc-divider) 16.5px,
+              var(--primary-background-color, #fff) 17px
+            );
+          }
+          tbody tr:last-child td:first-child::before {
+            bottom: -1px;
+            background: radial-gradient(
+              circle at 29px 0,
+              transparent 15.5px,
+              var(--udc-divider) 16px,
+              var(--udc-divider) 16.5px,
+              var(--primary-background-color, #fff) 17px
+            );
           }
           thead tr.head-row th:first-child {
             z-index: 3;
