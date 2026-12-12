@@ -19,11 +19,13 @@
 const V = new URL(import.meta.url).search;
 const { watchTheme } = await import(`./frame.js${V}`);
 
-// Das Dokument scrollt nie selbst, nur .content im Panel. Bewusst kein
+// Das Dokument scrollt nie selbst, nur .content im Panel; overscroll-behavior
+// (2.21.1): iOS liess das ganze Dokument trotz overflow: hidden ein paar
+// Pixel seitlich nachfedern. Bewusst kein
 // display am Element: Regeln von aussen schlagen :host im Shadow DOM.
 const style = document.createElement("style");
 style.textContent = `
-  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--primary-background-color, #fff); }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--primary-background-color, #fff); }
   unifi-dynamic-panel { height: 100%; }
 `;
 document.head.appendChild(style);

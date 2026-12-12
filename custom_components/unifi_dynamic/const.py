@@ -226,7 +226,7 @@ PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # panel.html und entry.js reichen ihn an alle Importe weiter. Wird bei jeder
 # Änderung an einer Datei unter panel/ von Hand erhöht, unabhängig von der
 # Integrationsversion.
-PANEL_VERSION = "60"
+PANEL_VERSION = "61"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 PANEL_MODULE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}?v={PANEL_VERSION}"
 

@@ -5,6 +5,33 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.21.1] - 2026-12-12
+
+### Changed
+
+- **More room at the top on the phone (own panel, Home Assistant 2026.9 and
+  later).** The toolbar with menu button, search, filter and settings now
+  starts 20 px further below the status bar, and the windows that slide up
+  from the bottom (device view, settings, filter sheet, statistics) start
+  56 px below the status bar instead of 18 px. Both are easier to reach with
+  the thumb. The space above stays in the background color. Older versions
+  (iframe panel) and wider screens are unchanged.
+
+### Fixed
+
+- **The panel can no longer be shifted sideways by a few pixels.** On the
+  iPhone the whole page inside the panel could still be pulled slightly to the
+  left or right although it is exactly as wide as the screen and never
+  scrolls itself. The document of the panel now has no overscroll at all
+  (`overscroll-behavior: none`), in the own panel as well as in the iframe
+  panel. Only the table area scrolls sideways, as before.
+
+### Tests
+
+- `ownpanel-e2e` (51 checks): toolbar 20 px below the status bar, dialogs
+  56 px below it, document without overscroll in both kinds of panel. Red
+  against 2.21.0.
+
 ## [2.21.0] - 2026-12-12
 
 ### Changed
@@ -1815,6 +1842,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.21.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.1
 [2.21.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.0
 [2.20.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.1
 [2.20.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.20.0

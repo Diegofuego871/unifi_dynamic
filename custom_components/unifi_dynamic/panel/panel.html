@@ -12,6 +12,9 @@
     height: 100%;
     margin: 0;
     overflow: hidden;
+    /* iOS federt das Dokument sonst trotz overflow: hidden ein paar Pixel
+       nach (2.21.1). */
+    overscroll-behavior: none;
     background: var(--primary-background-color, #fff);
   }
   /* Bewusst kein display hier: Regeln von aussen schlagen :host im

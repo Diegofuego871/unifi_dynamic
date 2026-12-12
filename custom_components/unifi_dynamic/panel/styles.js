@@ -63,6 +63,9 @@ export const PANEL_CSS = `
           --udc-sb: env(safe-area-inset-bottom, 0px);
           --udc-dm: 48px;
           --udc-dt: 0px;
+          /* Zusätzlicher Abstand unter der Statusleiste (nur eigenes Panel
+             am Handy, 2.21.1) */
+          --udc-ht: 0px;
         }
         /* Eigenes Panel (2.21.0, handle_safe_area): Home Assistant zeichnet
            keinen Kopf und hält keine Abstände frei; es schreibt sie als
@@ -76,14 +79,23 @@ export const PANEL_CSS = `
           --udc-sb: var(--safe-area-inset-bottom, 0px);
           --udc-dm: calc(48px + var(--udc-st) + var(--udc-sb));
           box-sizing: border-box;
-          padding: var(--udc-st) var(--safe-area-inset-right, 0px) 0
-            var(--safe-area-inset-left, 0px);
+          padding: calc(var(--udc-st) + var(--udc-ht))
+            var(--safe-area-inset-right, 0px) 0 var(--safe-area-inset-left, 0px);
         }
         /* Fenster von unten (Handy) beginnen mindestens 18px unter der
            Statusleiste. */
         @media (max-width: 600px) {
           :host {
             --udc-dt: calc(var(--udc-st) + 18px);
+          }
+          /* Eigenes Panel am Handy (2.21.1, Wunsch des Nutzers mit
+             Bildschirmfoto 2026-12-12): Werkzeugleiste 20px tiefer, Fenster
+             von unten beginnen erst 56px unter der Statusleiste - beides
+             mit dem Daumen besser erreichbar. Der Raum darüber bleibt in
+             der Hintergrundfarbe. */
+          :host([own-head]) {
+            --udc-ht: 20px;
+            --udc-dt: calc(var(--udc-st) + 56px);
           }
         }
         svg {

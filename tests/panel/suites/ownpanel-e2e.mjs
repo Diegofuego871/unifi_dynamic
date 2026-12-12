@@ -63,6 +63,8 @@ const STATE = `
     docScrollH: document.documentElement.scrollHeight,
     placeholder: q(".search").placeholder,
     label: q(".ha-menu-btn").getAttribute("aria-label"),
+    docOverscroll: getComputedStyle(document.documentElement).overscrollBehaviorX,
+    bodyOverscroll: getComputedStyle(document.body).overscrollBehaviorX,
   };`;
 
 // --- 1. Handy (iPhone, Statusleiste 47px, Home-Balken 34px) ---------------
@@ -74,7 +76,8 @@ const STATE = `
   check("Handy: Menüknopf sichtbar, Logo ausgeblendet", s.menu && s.btn === "grid" && s.brand === "none", `${s.btn}/${s.brand}`);
   check("Handy: Menüknopf mit 44px Trefferfläche", s.btnRect.width === 44 && s.btnRect.height === 44, JSON.stringify(s.btnRect));
   check("Handy: Menüknopf beschriftet (Deutsch)", s.label === "Seitenleiste von Home Assistant anzeigen", s.label);
-  check("Handy: Werkzeugleiste beginnt unter der Statusleiste (47px)", s.toolbar.top === 47, `top=${s.toolbar.top}`);
+  check("Handy: Werkzeugleiste 20px unter der Statusleiste (47+20px)", s.toolbar.top === 67, `top=${s.toolbar.top}`);
+  check("Handy: Dokument federt nicht nach (overscroll-behavior: none)", s.docOverscroll === "none" && s.bodyOverscroll === "none", `${s.docOverscroll}/${s.bodyOverscroll}`);
   check("Handy: Menüknopf unter der Statusleiste", s.btnRect.top >= 47, `top=${s.btnRect.top}`);
   check("Handy: Panel füllt das ganze iframe, Dokument scrollt nicht", s.hostH === 844 && s.docH === 844 && s.docScrollH === 844, `${s.hostH}/${s.docH}/${s.docScrollH}`);
   check("Handy: Tabelle reicht bis an den unteren Rand", s.content.bottom === 844, `bottom=${s.content.bottom}`);
@@ -110,7 +113,7 @@ const STATE = `
   const d = await ev(`const d=r.querySelector("dialog.device"); const a=d.querySelector(".dlg-actions"); const b=d.getBoundingClientRect();
     return { open: d.open, top: b.top, bottom: b.bottom, maxH: getComputedStyle(d).maxHeight, pb: a ? parseFloat(getComputedStyle(a).paddingBottom) : null };`);
   console.log("Geräteansicht:", JSON.stringify(d));
-  check("Handy: Geräteansicht beginnt mind. 18px unter der Statusleiste", d.open && d.top >= 47 + 18 - 0.5, JSON.stringify(d));
+  check("Handy: Geräteansicht beginnt 56px unter der Statusleiste", d.open && Math.abs(d.top - (47 + 56)) < 1, JSON.stringify(d));
   check("Handy: Geräteansicht reicht bis an den unteren Rand", Math.abs(d.bottom - 844) < 1, `bottom=${d.bottom}`);
   check("Handy: Knopfleiste der Geräteansicht hält den Home-Balken frei (16+34px)", d.pb === 50, `pb=${d.pb}`);
   await page.screenshot({ path: `${OUT}/e2e-own-phone-device.png` });
@@ -120,7 +123,7 @@ const STATE = `
   await ev(`r.querySelector(".gear-btn").click();`);
   await page.waitForTimeout(400);
   const st = await ev(`const d=r.querySelector("dialog.settings"); const b=d.getBoundingClientRect(); return { open: d.open, top: b.top, h: b.height };`);
-  check("Handy: Einstellungen beginnen mind. 18px unter der Statusleiste", st.open && st.top >= 65 - 0.5, JSON.stringify(st));
+  check("Handy: Einstellungen beginnen 56px unter der Statusleiste", st.open && Math.abs(st.top - 103) < 1, JSON.stringify(st));
   await ev(`r.querySelector("dialog.settings").close();`);
 
   // Filter-Blatt
@@ -128,7 +131,7 @@ const STATE = `
   await page.waitForTimeout(300);
   const f = await ev(`const d=r.querySelector("dialog.filters"); const b=d.getBoundingClientRect(); return { open: d.open, top: b.top, bottom: b.bottom, pb: parseFloat(getComputedStyle(d).paddingBottom) };`);
   check("Handy: Filter-Blatt hält den Home-Balken frei (18+34px)", f.open && f.pb === 52 && Math.abs(f.bottom - 844) < 1, JSON.stringify(f));
-  check("Handy: Filter-Blatt nie über der Statusleiste", f.top >= 65 - 0.5, `top=${f.top}`);
+  check("Handy: Filter-Blatt mind. 56px unter der Statusleiste", f.top >= 103 - 0.5, `top=${f.top}`);
   await ev(`r.querySelector("dialog.filters").close();`);
 
   // HA ersetzt hass bei jeder Änderung: Panel bleibt, kein zweites Abo
@@ -182,7 +185,7 @@ for (const [query, name] of [["own=1&inset=47,34&kiosk=1", "Kioskmodus"], ["own=
 {
   const { ctx, errors, ev } = await open("own=1&inset=0,21,47,47", { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const s = await ev(STATE);
-  check("Querformat: Ränder links und rechts freigehalten (47px)", s.hostPad === "0px 47px", s.hostPad);
+  check("Querformat: Ränder links und rechts freigehalten (47px), oben kein Zusatzabstand", s.hostPad === "0px 47px", s.hostPad);
   check("Querformat: Werkzeugleiste beginnt nach dem linken Rand", s.toolbar.left === 47 && s.toolbar.right === 844 - 47, JSON.stringify(s.toolbar));
   check("Querformat: keine Fehler", errors.length === 0, errors.join(" | "));
   await ctx.close();
@@ -207,7 +210,8 @@ for (const [query, name] of [["own=1&inset=47,34&kiosk=1", "Kioskmodus"], ["own=
   const { ctx, page, errors, ev } = await open("notes=1");
   const s = await ev(STATE);
   check("iframe-Panel: kein own-head, kein Menüknopf, Logo sichtbar", !s.own && !s.menu && s.btn === "none" && s.brand !== "none", JSON.stringify({ own: s.own, menu: s.menu, btn: s.btn, brand: s.brand }));
-  check("iframe-Panel: kein Innenabstand am Element", s.hostPad === "0px", s.hostPad);
+  check("iframe-Panel: kein Innenabstand am Element (auch kein Zusatzabstand oben)", s.hostPad === "0px", s.hostPad);
+  check("iframe-Panel: Dokument federt nicht nach", s.docOverscroll === "none" && s.bodyOverscroll === "none", `${s.docOverscroll}/${s.bodyOverscroll}`);
   check("iframe-Panel: Tabellenende wie bisher (12px)", s.contentPb === 12, `pb=${s.contentPb}`);
   check("iframe-Panel: kein Abo der Mitteilungen", (await page.evaluate(() => (window.__noteSubCalls || []).length)) === 0);
   await tapRow(page, ev);
