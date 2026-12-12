@@ -277,6 +277,10 @@ a status bar counts the devices and how many of them are online and
 offline — "40 devices · ● 34 online · ○ 6 offline" — across all hosts. It
 doubles as the online/offline filter: tapping "online" or "offline" shows
 only those devices, tapping the active part again goes back to all.
+Like every tab bar in the panel (filter sheet, statistics window), the
+selected part is a capsule that slides to the new part with a slight
+bounce; on a touch screen it can also be grabbed with the finger, dragged
+across and released over the part to choose.
 
 Below each column header sits its own filter: a text field for alias, HA
 device, IP, MAC, SSID and access point (case doesn't matter; MAC also works

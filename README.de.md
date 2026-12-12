@@ -283,6 +283,10 @@ Statusleiste die Geräte und wie viele davon online und offline sind — „40
 Geräte · ● 34 online · ○ 6 offline" — über alle Hosts hinweg. Sie dient
 zugleich als Online/Offline-Filter: ein Tipp auf „online" oder „offline"
 zeigt nur diese Geräte, ein erneuter Tipp auf den aktiven Teil wieder alle.
+Wie bei allen Reiterleisten im Panel (Filter-Blatt, Statistik-Fenster) ist
+der gewählte Teil eine Kapsel, die mit leichtem Nachfedern zum neuen Teil
+gleitet; am Touchscreen lässt sie sich auch mit dem Finger greifen,
+hinüberziehen und über dem gewünschten Teil loslassen.
 
 Unter jeder Spaltenüberschrift steht ein eigener Filter: ein Textfeld für
 Alias, HA-Gerät, IP, MAC, SSID und Access Point (Gross-/Kleinschreibung egal;

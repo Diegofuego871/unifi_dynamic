@@ -95,6 +95,8 @@ await m.page.waitForTimeout(250);
 s = await state(f2);
 check("Filter 'offline' überlebt Neuladen", s.rows === 6 && s.active.join() === "offline", JSON.stringify(s));
 await tapStat(f2, "offline"); // zurück auf alle
+// Farbe und Kapsel gleiten seit 2.22.0 (0.22 s / 0.46 s): Ende abwarten
+await new Promise((ok) => setTimeout(ok, 600));
 
 const lay = await f2.evaluate(() => {
   const root = document.querySelector("unifi-dynamic-panel").shadowRoot;

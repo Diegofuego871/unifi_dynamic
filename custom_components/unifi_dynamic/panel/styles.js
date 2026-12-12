@@ -119,6 +119,91 @@ export const PANEL_CSS = `
         svg {
           fill: currentColor;
         }
+        /* Reiterleisten mit gleitender Kapsel (seg.js, seit 2.22.0, wie in
+           Alarmageddon): die gewählte Fläche ist ein eigenes Element
+           (.udc-pill), das zum neuen Reiter gleitet und nachfedert
+           (cubic-bezier mit Überschwingen). Aussehen der Kapsel je Leiste
+           über --udc-pill-bg, -shadow und -r (wie bisher die gewählte
+           Fläche). */
+        .udc-seg {
+          position: relative;
+          isolation: isolate;
+          --udc-pill-bg: var(--udc-card);
+          --udc-pill-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        .stats.udc-seg {
+          --udc-pill-bg: var(--udc-primary-soft);
+          --udc-pill-shadow: none;
+          --udc-pill-r: 9px;
+        }
+        .seg.udc-seg {
+          --udc-pill-r: 8px;
+        }
+        .avail-range.udc-seg {
+          --udc-pill-r: 99px;
+        }
+        .stat-tabs.udc-seg {
+          --udc-pill-r: 9px;
+          --udc-pill-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+        }
+        .udc-seg > button {
+          position: relative;
+          z-index: 1;
+          transition: color 0.22s ease;
+        }
+        /* Hover nie über der Kapsel */
+        .udc-seg > button:is(.on, .active):hover {
+          background: none;
+        }
+        .udc-seg > button:active {
+          transform: scale(0.97);
+          transition: transform 100ms ease-out;
+        }
+        .udc-pill {
+          position: absolute;
+          z-index: 0;
+          left: 0;
+          top: 0;
+          border-radius: var(--udc-pill-r, 9px);
+          background: var(--udc-pill-bg);
+          box-shadow: var(--udc-pill-shadow);
+          pointer-events: none;
+          transition:
+            transform 0.46s cubic-bezier(0.3, 1.35, 0.5, 1),
+            width 0.46s cubic-bezier(0.3, 1.35, 0.5, 1),
+            height 0.46s cubic-bezier(0.3, 1.35, 0.5, 1),
+            opacity 0.46s ease;
+        }
+        .udc-pill.go {
+          opacity: 0.8;
+        }
+        /* Waagrecht gehört der gewählte Reiter dem Finger (greifen und
+           ziehen), senkrecht scrollt die Seite. */
+        .udc-seg > button:is(.on, .active) {
+          touch-action: pan-y;
+        }
+        .udc-seg[data-seg-rows] > button:is(.on, .active) {
+          touch-action: none;
+        }
+        .udc-seg.udc-seg-drag > button:active {
+          transform: none;
+        }
+        .udc-seg.udc-seg-drag > button:is(.on, .active):not(.udc-seg-near),
+        .udc-seg.udc-seg-drag > button:is(.on, .active):not(.udc-seg-near) .stat-num {
+          color: var(--udc-text2);
+          font-weight: 400;
+        }
+        .udc-seg.udc-seg-drag > button.udc-seg-near,
+        .udc-seg.udc-seg-drag > button.udc-seg-near .stat-num {
+          color: var(--udc-primary);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .udc-pill,
+          .udc-seg > button {
+            transition: none;
+          }
+        }
+
         .toolbar {
           flex: 0 0 auto;
           display: flex;
@@ -297,7 +382,6 @@ export const PANEL_CSS = `
           background: var(--udc-hover);
         }
         .stat.active {
-          background: var(--udc-primary-soft);
           color: var(--udc-primary);
         }
         .stat-num {
@@ -1263,9 +1347,7 @@ export const PANEL_CSS = `
           cursor: pointer;
         }
         .seg button.active {
-          background: var(--udc-card);
           color: var(--udc-text);
-          box-shadow: 0 1px 3px rgba(0,0,0,0.2);
         }
         .sheet-apply {
           width: 100%;
@@ -1524,9 +1606,7 @@ export const PANEL_CSS = `
           cursor: pointer;
         }
         .avail-range button.active {
-          background: var(--udc-card);
           color: var(--udc-text);
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
         }
         .avail {
           padding: 12px 14px 10px;
@@ -3539,10 +3619,8 @@ export const PANEL_CSS = `
           fill: currentColor;
         }
         .stat-tab.on {
-          background: var(--udc-card);
           color: var(--udc-text);
           font-weight: 500;
-          box-shadow: 0 1px 2px rgba(0,0,0,0.15);
         }
         .stat-tab.on svg {
           fill: var(--udc-primary);

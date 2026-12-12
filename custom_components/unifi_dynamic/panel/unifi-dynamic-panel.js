@@ -47,9 +47,10 @@ function marketEntityLive(st) {
   return !(st.attributes && st.attributes.restored);
 }
 
-const [{ STRINGS }, { PANEL_CSS }] = await Promise.all([
+const [{ STRINGS }, { PANEL_CSS }, { installSeg }] = await Promise.all([
   import(`./strings.js${MODULE_VERSION}`),
   import(`./styles.js${MODULE_VERSION}`),
+  import(`./seg.js${MODULE_VERSION}`),
 ]);
 
 function pickLang(hass) {
@@ -575,12 +576,19 @@ class UnifiDynamicPanel extends HTMLElement {
       this._buildStaticLayout();
       this._built = true;
     }
+    // Wieder eingehängt: Kapseln wieder führen (beim ersten Mal baut
+    // _buildStaticLayout sie auf).
+    if (this._built && !this._seg) this._seg = installSeg(this, this.shadowRoot);
     this._startPolling();
     this._watchParentLocation(true);
     document.addEventListener("visibilitychange", this._onVisible);
   }
 
   disconnectedCallback() {
+    if (this._seg) {
+      this._seg.stop();
+      this._seg = null;
+    }
     this._unwatchNotes();
     this._stopPolling();
     this._watchParentLocation(false);
@@ -2342,7 +2350,7 @@ class UnifiDynamicPanel extends HTMLElement {
     const t = (k) => this._t(k);
     const esc = (v) => this._escape(v);
     const range = this._availRange || "24h";
-    return `<div class="stat-range"><span class="avail-range" role="group" aria-label="${esc(t("availRangeGroup"))}">${Object.keys(AVAIL_RANGES)
+    return `<div class="stat-range"><span class="avail-range udc-seg" data-seg="range" role="group" aria-label="${esc(t("availRangeGroup"))}">${Object.keys(AVAIL_RANGES)
       .map(
         (r) =>
           `<button type="button" data-dlg="avail-range" data-range="${r}" aria-pressed="${r === range}" class="${
@@ -2607,7 +2615,7 @@ class UnifiDynamicPanel extends HTMLElement {
       if (!kinds.includes(st.kind)) st.kind = kinds[0];
       if (kinds.length > 1) {
         const names = t("statTabs");
-        tabs = `<div class="stat-tabs" role="tablist">${kinds
+        tabs = `<div class="stat-tabs udc-seg" data-seg="stat-tabs" role="tablist">${kinds
           .map((k) => {
             const on = k === st.kind;
             return `<button type="button" class="stat-tab${on ? " on" : ""}" role="tab" aria-selected="${on}" data-stat="tab" data-kind="${k}">${icon(
@@ -3033,7 +3041,7 @@ class UnifiDynamicPanel extends HTMLElement {
     const t = (k) => this._t(k);
     const esc = (v) => this._escape(v);
     const range = this._availRange;
-    const switchHtml = `<span class="avail-range" role="group" aria-label="${esc(t("availRangeGroup"))}">${Object.keys(
+    const switchHtml = `<span class="avail-range udc-seg" data-seg="range" role="group" aria-label="${esc(t("availRangeGroup"))}">${Object.keys(
       AVAIL_RANGES
     )
       .map(
@@ -4419,7 +4427,7 @@ class UnifiDynamicPanel extends HTMLElement {
             this._colFilters[key] || ""
           )}" autocomplete="off" spellcheck="false" /></label>`;
     const seg = (col, label, options, current) => `<div class="sheet-row">${esc(label)}
-        <div class="seg" role="group">${options
+        <div class="seg udc-seg" data-seg="f-${col}" role="group">${options
           .map(
             ([value, l]) =>
               `<button data-fseg="${col}" data-value="${value}" class="${
@@ -4501,7 +4509,7 @@ class UnifiDynamicPanel extends HTMLElement {
         )}" aria-label="${this._escape(t("filtersTitle"))}">
           ${icon("filter")}<span class="count-badge" hidden></span>
         </button>
-        <div class="stats" role="group" aria-label="${this._escape(t("statsGroup"))}">
+        <div class="stats udc-seg" data-seg="stats" role="group" aria-label="${this._escape(t("statsGroup"))}">
           <button class="stat" data-filter="all" title="${this._escape(t("statShowAll"))}">
             <span class="stat-num" data-count="all">–</span>
             <span class="stat-label" data-label="all">${this._escape(t("statTotal")(0))}</span>
@@ -4670,6 +4678,10 @@ class UnifiDynamicPanel extends HTMLElement {
         root.querySelector(".cols-btn").focus();
       }
     });
+
+    // Gleitende Kapsel aller Reiterleisten (seg.js, seit 2.22.0).
+    this._seg = installSeg(this, root);
+    this._segSync();
 
     // Menüknopf (nur im eigenen Panel sichtbar, siehe _syncMenu).
     this.toggleAttribute("own-head", this._ownHead);

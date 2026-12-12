@@ -5,6 +5,35 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.22.0] - 2026-12-12
+
+### Added
+
+- **Tab bars with a sliding capsule, as in Alarmageddon.** Every tab bar in
+  the panel (devices/online/offline in the toolbar, connection and last seen
+  in the filter sheet, the tabs and the time range in the statistics window)
+  now marks the selected part with a capsule that slides to the new part with
+  a slight bounce. On a touch screen the selected part can be grabbed with the
+  finger, dragged across (the part under the capsule lights up) and released
+  to choose it, like a tap. A short twitch stays a tap, a gesture that starts
+  vertically scrolls the page, and the mouse never drags (a click is enough).
+  The capsule keeps sliding when the bar is redrawn mid-way (for example when
+  the data of a new time range arrives), and with "reduce motion" it jumps
+  straight to its place. One shared module (`panel/seg.js`), taken over from
+  Alarmageddon.
+
+### Tests
+
+- New suite `segdrag-e2e` (33 checks, finger gestures as pointer events on a
+  390 × 844 phone): tap slides with bounce, grab, drag and release in the
+  toolbar, the filter sheet and the statistics window, far beyond the end,
+  short twitch, vertical first, mouse, there and back, cancelled gesture,
+  redraw in mid-flight without jumping back, mouse click on the computer,
+  reduced motion. Red against 2.21.3; disabling the tracking of the capsule
+  during the slide turns the redraw check red.
+- `stats-e2e` waits for the color transition before measuring the accent
+  color.
+
 ## [2.21.3] - 2026-12-12
 
 ### Fixed
@@ -1885,6 +1914,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.22.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.22.0
 [2.21.3]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.3
 [2.21.2]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.2
 [2.21.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.1
