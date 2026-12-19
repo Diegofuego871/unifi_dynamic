@@ -731,20 +731,25 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(PANEL_STATIC_URL_PATH, str(panel_dir), True)]
         )
-        # require_admin in beiden Fällen: konsistent mit den WebSocket-
-        # Befehlen, die alle @websocket_api.require_admin tragen (löschen und
-        # Ausnahmeliste sind destruktive Aktionen). Ohne dieses Flag sähe ein
-        # Nicht-Admin-Nutzer das Panel im Menü, bekäme aber bei jedem Aufruf
-        # - auch nur zum Anzeigen der Liste - einen Berechtigungsfehler.
-        if own:
-            # Eigenes Panel (seit 2.21.0, ab HA 2026.9): Ein iframe-Panel
-            # lässt HA seit 2026.8 absichtlich über dem Home-Balken enden;
-            # mit handle_safe_area reicht das Panel bis an den unteren Rand,
-            # hält die Abstände selbst frei und zeichnet seinen Menüknopf
-            # selbst. embed_iframe: das Panel läuft wie bisher in einem
-            # eigenen Dokument (eigene Stile, eigenes Scrollen); HA schreibt
-            # die Abstände als --safe-area-inset-* hinein und erzeugt das
-            # Element, sobald entry.js geladen ist.
+    except Exception as err:  # noqa: BLE001 - Panel ist optional, Setup darf nicht kippen
+        _LOGGER.warning("Panel konnte nicht registriert werden: %s", err)
+        return
+
+    # require_admin in beiden Fällen: konsistent mit den WebSocket-Befehlen,
+    # die alle @websocket_api.require_admin tragen (löschen und Ausnahmeliste
+    # sind destruktive Aktionen). Ohne dieses Flag sähe ein Nicht-Admin-
+    # Nutzer das Panel im Menü, bekäme aber bei jedem Aufruf - auch nur zum
+    # Anzeigen der Liste - einen Berechtigungsfehler.
+    if own:
+        # Eigenes Panel (seit 2.21.0, ab HA 2026.9): Ein iframe-Panel lässt
+        # HA seit 2026.8 absichtlich über dem Home-Balken enden; mit
+        # handle_safe_area reicht das Panel bis an den unteren Rand, hält die
+        # Abstände selbst frei und zeichnet seinen Menüknopf selbst.
+        # embed_iframe: das Panel läuft wie bisher in einem eigenen Dokument
+        # (eigene Stile, eigenes Scrollen); HA schreibt die Abstände als
+        # --safe-area-inset-* hinein und erzeugt das Element, sobald entry.js
+        # geladen ist.
+        try:
             await panel_custom.async_register_panel(
                 hass,
                 frontend_url_path=PANEL_URL_PATH,
@@ -756,11 +761,21 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
                 require_admin=True,
                 handle_safe_area=True,
             )
-        else:
-            # HA vor 2026.9: eingebautes iframe-Panel wie bis 2.20.x. HA
-            # rendert darum herum seine eigene Kopfzeile (hass-subpage) mit
-            # dem echten Menü-Button inkl. Mitteilungs-Punkt und Safe-Area-
-            # Abstand, und das iframe füllt genau den Platz darunter.
+        except Exception as err:  # noqa: BLE001 - dann das iframe-Panel
+            # Seit 2.23.1: lehnt HA das eigene Panel ab (z.B. eine Version,
+            # die handle_safe_area kennt, aber nicht mit embed_iframe), kommt
+            # das iframe-Panel wie bis 2.20.x statt gar kein Menüeintrag.
+            _LOGGER.warning(
+                "Eigenes Panel nicht möglich (%s), nutze das iframe-Panel", err
+            )
+            own = False
+
+    if not own:
+        # HA vor 2026.9 (oder eigenes Panel abgelehnt): eingebautes iframe-
+        # Panel wie bis 2.20.x. HA rendert darum herum seine eigene Kopfzeile
+        # (hass-subpage) mit dem echten Menü-Button inkl. Mitteilungs-Punkt
+        # und Safe-Area-Abstand, und das iframe füllt genau den Platz darunter.
+        try:
             frontend.async_register_built_in_panel(
                 hass,
                 component_name="iframe",
@@ -770,9 +785,9 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
                 config={"url": PANEL_PAGE_URL},
                 require_admin=True,
             )
-    except Exception as err:  # noqa: BLE001 - Panel ist optional, Setup darf nicht kippen
-        _LOGGER.warning("Panel konnte nicht registriert werden: %s", err)
-        return
+        except Exception as err:  # noqa: BLE001 - Panel ist optional, Setup darf nicht kippen
+            _LOGGER.warning("Panel konnte nicht registriert werden: %s", err)
+            return
 
     _LOGGER.debug(
         "Panel unter /%s registriert (%s)",

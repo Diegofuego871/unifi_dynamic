@@ -178,8 +178,12 @@ export function installSeg(host, root) {
         host._segLast.delete(keyOf(bar));
       }
       if (!on || !bar.offsetWidth) continue; // unsichtbar (Fenster zu): die Lage wird beim Öffnen gesetzt
-      if (!bar._segSeen) {
-        bar._segSeen = true;
+      // Je Beobachter einmal (2.23.1): nach stop() und erneutem installSeg
+      // (Panel wieder eingehängt) beobachtet der neue Beobachter auch die
+      // Leisten, die schon da waren - sonst folgte die Kapsel dort keiner
+      // Breitenänderung mehr (Drehen, Fenstergrösse).
+      if (bar._segSeen !== host._segRO) {
+        bar._segSeen = host._segRO;
         host._segRO.observe(bar);
       }
       bar._segW = bar.offsetWidth;
@@ -255,7 +259,13 @@ export function installSeg(host, root) {
   host._segMO.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   host._segKeyOf = keyOf;
   // Kapsel greifen (1.163.0, Wunsch des Nutzers 2026-12-06): den gewählten Reiter mit dem Finger packen, hinüberziehen und loslassen
-  const onDown = (ev) => host._segGrab(ev);
+  // Ein neuer Finger beendet die Sperre für den Klick nach dem Ziehen
+  // (2.23.1): nach einer Bewegung schickt der Browser oft gar keinen Klick,
+  // dann schluckte die Sperre sonst den nächsten echten Tipp in der Leiste.
+  const onDown = (ev) => {
+    host._segNoClick = null;
+    host._segGrab(ev);
+  };
   const onMove = (ev) => host._segMove(ev);
   const onUp = (ev) => host._segDrop(ev, true);
   const onCancel = (ev) => host._segDrop(ev, false);

@@ -152,9 +152,32 @@ async def test_panel_registered_once(hass: HomeAssistant, monkeypatch) -> None:
     assert len(own) == 1
 
 
+async def test_own_panel_failure_falls_back_to_iframe_panel(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    Scheitert das eigene Panel (2.23.1, Befund aus /code-review), kommt das
+    iframe-Panel wie bis 2.20.x - nie gar kein Menüeintrag.
+    """
+    _own, builtin = _prepare(hass, monkeypatch, True)
+
+    async def boom(*args, **kwargs):
+        raise ValueError("handle_safe_area nicht mit embed_iframe")
+
+    boom.__signature__ = inspect.signature(_fake_register([], True))
+    monkeypatch.setattr(integration.panel_custom, "async_register_panel", boom)
+    await integration._async_register_panel(hass)
+    assert [b["component_name"] for b in builtin] == ["iframe"]
+    assert builtin[0]["config"] == {"url": PANEL_PAGE_URL}
+    assert builtin[0]["require_admin"] is True
+
+
 async def test_register_failure_does_not_break_setup(hass: HomeAssistant, monkeypatch) -> None:
-    """Scheitert die Registrierung, läuft die Integration ohne Panel weiter."""
+    """Scheitert auch das iframe-Panel, läuft die Integration ohne Panel weiter."""
     _prepare(hass, monkeypatch, True)
+
+    def builtin_boom(hass, **kw):
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(integration.frontend, "async_register_built_in_panel", builtin_boom)
 
     async def boom(*args, **kwargs):
         raise RuntimeError("kaputt")

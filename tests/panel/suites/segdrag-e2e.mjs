@@ -119,6 +119,16 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
   await s.waitFor(`return r.querySelector('${STATS} > button${SEL}')?.dataset.filter === 'online'`);
   check("Zähler: nach dem Loslassen genau ein Wechsel (online)", (await onVal(s, STATS, "filter")) === "online");
 
+  // Nach dem Ziehen schickt der Browser oft keinen Klick: ein echter Tipp
+  // gleich danach (unter 500 ms) auf einen anderen Teil derselben Leiste
+  // muss trotzdem wirken (2.23.1, Befund aus /code-review)
+  await pillAtOn(s, STATS);
+  await gesture(s, STATS, { to: `${STATS} > button[data-filter="all"]` });
+  const tp = await s.ev(`const q=r.querySelector('${STATS} > button[data-filter="offline"]').getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }`);
+  await s.page.touchscreen.tap(tp.x, tp.y);
+  check("Zähler: echter Tipp gleich nach dem Ziehen wird nicht geschluckt", await s.waitFor(`return r.querySelector('${STATS} > button${SEL}')?.dataset.filter === 'offline'`, 1500), await onVal(s, STATS, "filter"));
+  await pillAtOn(s, STATS);
+
   // --- Filter-Blatt (Fenster) ---------------------------------------------
   await pillAtOn(s, STATS);
   await s.ev(`r.querySelector('${STATS} > button[data-filter="online"]').click(); return 1`); // zurück auf alle
@@ -276,6 +286,22 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
   check("Blatt: \"Alle entfernen\" in der Kopfzeile wirkt weiterhin", (await s.ev(`return r.querySelector('dialog.filters [data-fcol="name"]').value`)) === "" && (await isOpen()));
   check("Blatt: Griff ist zum Ziehen gedacht (touch-action none)", (await s.ev(`return getComputedStyle(r.querySelector('dialog.filters .sheet-grab')).touchAction`)) === "none");
   check("Blatt: keine Fehler", s.errors.length === 0, s.errors.join(" | "));
+  await s.ctx.close();
+}
+
+
+// --- 6. Wieder eingehängt: Kapsel folgt weiter Breitenänderungen (2.23.1) --
+{
+  const s = await open("own=1&inset=47,34", PHONE);
+  await pillAtOn(s, STATS);
+  await s.ev(`const p=el.parentNode; el.remove(); p.appendChild(el); return 1`);
+  await s.page.waitForTimeout(300);
+  await s.page.setViewportSize({ width: 560, height: 844 });
+  await s.page.waitForTimeout(700);
+  const st = await s.ev(`const b=r.querySelector('${STATS}'); const p=b.querySelector(':scope > .udc-pill'); const on=b.querySelector(':scope > button${SEL}');
+    return { pw: p.offsetWidth, ow: on.offsetWidth, px: Math.round(new DOMMatrixReadOnly(getComputedStyle(p).transform).m41), ox: on.offsetLeft }`);
+  check("Wieder eingehängt: Kapsel passt sich der neuen Breite an", Math.abs(st.pw - st.ow) < 1.5 && Math.abs(st.px - st.ox) < 1.5, J(st));
+  check("Wieder eingehängt: keine Fehler", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
 

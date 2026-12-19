@@ -5,6 +5,33 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.23.1] - 2026-12-19
+
+### Fixed
+
+- **A tap right after dragging a tab is no longer swallowed.** After dragging
+  the capsule, the panel ignored the next click in that bar for half a second,
+  expecting the browser to send one for the gesture. On touch screens the
+  browser often sends none after the finger moved, so a real tap on another
+  part of the same bar within that half second did nothing. A new touch now
+  ends this block.
+- **The capsule follows width changes again after the panel was re-attached.**
+  When the panel element was detached and attached again (for example when
+  switching away and back in Home Assistant), the capsules no longer adapted
+  to a new width (rotating the phone, resizing the window) and could sit off
+  the selected part.
+- **Fallback to the iframe panel if the own panel is refused.** If Home
+  Assistant accepts `handle_safe_area` in the signature but refuses the own
+  panel when registering it, the integration now registers the built-in
+  iframe panel as up to 2.20.x instead of leaving the sidebar without an
+  entry.
+
+### Tests
+
+- `segdrag-e2e` (50 checks): real tap right after a drag, capsule after
+  re-attaching and resizing. Python: fallback to the iframe panel when the
+  own panel fails. Red against 2.23.0.
+
 ## [2.23.0] - 2026-12-12
 
 ### Added
@@ -1949,6 +1976,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.23.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.1
 [2.23.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.22.0
 [2.21.3]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.21.3

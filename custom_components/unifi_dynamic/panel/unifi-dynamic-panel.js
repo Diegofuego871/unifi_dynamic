@@ -581,7 +581,12 @@ class UnifiDynamicPanel extends HTMLElement {
     }
     // Wieder eingehängt: Kapseln wieder führen (beim ersten Mal baut
     // _buildStaticLayout sie auf).
-    if (this._built && !this._seg) this._seg = installSeg(this, this.shadowRoot);
+    if (this._built && !this._seg) {
+      this._seg = installSeg(this, this.shadowRoot);
+      // Sofort abgleichen (2.23.1): der neue Beobachter kennt die Leisten
+      // sonst erst nach der nächsten Änderung im DOM.
+      this._segSync(true);
+    }
     this._startPolling();
     this._watchParentLocation(true);
     document.addEventListener("visibilitychange", this._onVisible);
