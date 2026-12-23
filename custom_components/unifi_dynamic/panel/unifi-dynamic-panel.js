@@ -109,18 +109,17 @@ const TEXT_FILTER_KEYS = ["name", "linked", "ip", "mac", "essid", "ap_name"];
 // Ausblend- und verschiebbare Spalten in Standardreihenfolge, mit
 // Beschriftung. Alias (immer vorn) und das Menü (immer hinten) sind fest:
 // ohne Alias fehlte der Einstieg in die Geräteansicht, und auf dem Handy
-// ist Alias die fixierte erste Spalte. Die dritte Angabe (frühere
-// nth-child-Position) wird nicht mehr gebraucht.
+// ist Alias die fixierte erste Spalte.
 const HIDEABLE_COLUMNS = [
-  ["linked", "colLinked", 2],
-  ["ip", "colIp", 3],
-  ["mac", "colMac", 4],
-  ["essid", "colSsid", 5],
-  ["ap_name", "colAp", 6],
-  ["conn", "colConn", 7],
-  ["ping", "colPing", 7],
-  ["seen_at", "colSeen", 8],
-  ["status", "colStatus", 9],
+  ["linked", "colLinked"],
+  ["ip", "colIp"],
+  ["mac", "colMac"],
+  ["essid", "colSsid"],
+  ["ap_name", "colAp"],
+  ["conn", "colConn"],
+  ["ping", "colPing"],
+  ["seen_at", "colSeen"],
+  ["status", "colStatus"],
 ];
 const HIDEABLE_KEYS = HIDEABLE_COLUMNS.map(([key]) => key);
 
