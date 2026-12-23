@@ -49,7 +49,9 @@ async def async_setup_entry(
         new: list[SensorEntity] = []
 
         for mac, data in (coordinator.data or {}).items():
-            slug = client_slug(data or {}, mac)
+            # Slug erst berechnen, wenn für den Client eine neue Entität
+            # entsteht; bei bekannten Clients (jeder Poll) unnötig.
+            slug: str | None = None
 
             for kind, cls in SENSOR_TYPES:
                 key = (mac, kind)
@@ -66,6 +68,8 @@ async def async_setup_entry(
                 known.add(key)
 
                 sensor = cls(coordinator, entry.entry_id, mac)
+                if slug is None:
+                    slug = client_slug(data or {}, mac)
                 # Nur wirksam beim erstmaligen Anlegen; danach gewinnt die
                 # entity_id aus der Registry.
                 sensor.entity_id = f"sensor.{DOMAIN}_{slug}_{kind}"
