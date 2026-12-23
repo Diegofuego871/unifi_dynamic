@@ -1847,6 +1847,9 @@ class UnifiDynamicPanel extends HTMLElement {
   }
 
   _renderSettingsVersion() {
+    // Dialog zu: nichts berechnen. Beim Öffnen baut _renderSettings den
+    // Versionsbereich ohnehin neu.
+    if (!this._settings) return;
     const slot = this.shadowRoot && this.shadowRoot.querySelector("dialog.settings .ver-slot");
     if (!slot) return;
     setHtml(slot, this._versionHtml());

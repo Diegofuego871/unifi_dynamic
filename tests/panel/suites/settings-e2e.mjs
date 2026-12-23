@@ -142,6 +142,14 @@ for (const mobile of [false, true]) {
     check(`[${tag}] Dialog für Werkstatt`, (await ev(`return r.querySelector("dialog.settings .dlg-sub").textContent`)).includes("UniFi Werkstatt") && (await ev(`return r.querySelector(".set-sec-sum").textContent`)).startsWith("Alle 60 s"));
     await p.screenshot({ path: `${OUT}/settings-${tag}-hub2.png` });
     await click('[data-set="close"].dlg-close');
+    // PERF-12: Geschlossene Einstellungen rechnen den Versionsbereich bei
+    // hass-Updates nicht weiter; beim Öffnen ist er wieder da.
+    const verCalls = await ev(`const p=document.querySelector("unifi-dynamic-panel"); let n=0; const orig=p._versionState; p._versionState=function(...a){ n++; return orig.apply(this,a); }; p.hass={...p._hass}; p.hass={...p._hass}; delete p._versionState; return n`);
+    check(`[${tag}] Einstellungen zu: kein Versionsbereich bei hass-Update`, verCalls === 0, String(verCalls));
+    await click(".gear-btn");
+    await p.waitForTimeout(300);
+    check(`[${tag}] Einstellungen wieder offen: Versionsbereich da`, await ev(`return !!r.querySelector("dialog.settings .ver-slot .ver")`));
+    await click('[data-set="close"].dlg-close');
     // Neu laden: Hub bleibt
     await p.reload();
     const f2 = await (await p.waitForSelector("#panel-frame")).contentFrame();
