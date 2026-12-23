@@ -338,8 +338,8 @@ def _reload_signature(entry: ConfigEntry) -> tuple[int, str, bool, int]:
     Alle übrigen Options - Schwelle, Ausnahmeliste, Meldungsziel und -inhalt -
     werden bei jeder Verwendung frisch aus dem Entry gelesen und brauchen
     keinen Reload. Ebenfalls mit Reload: Ping ein/aus und das Ping-Intervall
-    (Zeitplan der Messung). Die Auswahl der Ping-Entitäten nicht, die legt
-    der WebSocket-Befehl direkt an bzw. entfernt sie.
+    (Zeitplan der Messung). Ping-Entitäten gibt es für jeden Client, solange
+    Ping eingeschaltet ist (sensor.py); eine eigene Auswahl gibt es nicht mehr.
     """
     raw = entry.options.get(
         CONF_SCAN_INTERVAL, entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)

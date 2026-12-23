@@ -1,9 +1,10 @@
 """
 Mehrsprachige Texte für Push- und anhaltende Benachrichtigungen.
 
-Getrennt von strings.json/translations/*.json: Jene decken nur den
-Options-Dialog ab, den das HA-Frontend anhand der Sprache des angemeldeten
-Nutzers rendert. Meldungstexte werden dagegen serverseitig in Python gebaut,
+Getrennt von strings.json/translations/*.json: Jene decken die Texte ab,
+die das HA-Frontend anhand der Sprache des angemeldeten Nutzers rendert
+(Config- und Options-Flow, Services, Reparaturen, Auswahllisten).
+Meldungstexte werden dagegen serverseitig in Python gebaut,
 bevor sie den Notify-Dienst erreichen - dafür braucht es eine eigene, zur
 Laufzeit abgefragte Übersetzung.
 

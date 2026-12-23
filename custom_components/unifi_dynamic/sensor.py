@@ -262,8 +262,10 @@ class _PingSensor(_UnifiDynamicSensor):
     Basis der Ping-Entitäten: Werte des letzten abgeschlossenen 5-Minuten-
     Blocks.
 
-    Aktualisiert sich höchstens alle 5 Minuten, nicht mit dem Poll des
-    Controllers. Ohne Messwert (Client offline, Ping aus) unbekannt.
+    Der Zustand ändert sich höchstens alle 5 Minuten. Geschrieben wird die
+    Entität zusätzlich bei jedem Poll des Controllers (CoordinatorEntity);
+    die 24-Stunden-Attribute enthalten den laufenden Block und können sich
+    dabei ändern. Ohne Messwert (Client offline, Ping aus) unbekannt.
 
     Die Attribute kommen nicht in den Recorder: sie ändern sich laufend und
     würden jedes Mal eine neue Attribut-Zeile anlegen. Live bleiben sie

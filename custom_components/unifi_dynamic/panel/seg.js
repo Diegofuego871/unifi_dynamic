@@ -19,12 +19,12 @@
 
 export const SEG_DRAG_MIN = 8; // so viele Pixel, bevor die gegriffene Kapsel dem Finger folgt (darunter ist es ein Tipp)
 
-// Reiterleisten wie in Device Panel (_initSeg dort): Die gewählte Fläche ist ein eigenes Element (.udc-pill, vom Panel gesetzt), das beim
+// Reiterleisten mit gleitender Kapsel: Die gewählte Fläche ist ein eigenes Element (.udc-pill, vom Baustein gesetzt), das beim
 // Wechsel zum neuen Reiter gleitet. Die Leisten werden bei jedem Aufbau neu gezeichnet; darum merkt sich das Panel je Leiste die letzte Lage
 // der Kapsel und fährt von dort los (FLIP). Mitten in der Fahrt neu gezeichnet: von der echten Lage weiterfahren. Ohne Bewegung (erstes
 // Zeichnen, Grössenänderung, "Bewegung reduzieren") steht die Kapsel sofort am Ziel. Ohne gewählten Knopf keine Kapsel.
 export function installSeg(host, root) {
-  // ----- Kapsel greifen und ziehen (1.163.0) -----
+  // ----- Kapsel greifen und ziehen -----
   // Jede Reiterleiste mit Kapsel (.udc-seg, auch die Hauptreiter): der gewählte Reiter lässt sich mit dem Finger (oder Stift) greifen; nach
   // SEG_DRAG_MIN Pixeln waagrecht folgt die Kapsel dem Finger (nur innerhalb der Leiste), der Reiter unter ihr leuchtet, und beim Loslassen
   // wird er gewählt wie mit einem Tipp; die Kapsel federt von ihrer Lage an seinen Platz (dieselbe Fahrt wie beim Tippen). Geht der Finger
@@ -62,8 +62,8 @@ export function installSeg(host, root) {
     if (!g || ev.pointerId !== g.id) return;
     const dx = ev.clientX - g.sx, dy = ev.clientY - g.sy;
     if (!g.mode) {
-      // Eine Zeile: zuerst senkrecht ist Scrollen. Mehrere Zeilen (1.164.1, Meldung des Nutzers 2026-12-06: "nur links und rechts, nicht herunter
-      // oder diagonal"): jede Richtung zieht, die Seite scrollt dort über die übrigen Reiter
+      // Eine Zeile: zuerst senkrecht ist Scrollen. Mehrere Zeilen (data-seg-rows): jede Richtung zieht, auch herunter oder diagonal; die
+      // Seite scrollt dort über die übrigen Reiter
       g.rows = g.bar.hasAttribute("data-seg-rows");
       if (!g.rows && Math.abs(dy) > SEG_DRAG_MIN && Math.abs(dy) > Math.abs(dx)) {
         host._segDrag = null;
@@ -201,7 +201,7 @@ export function installSeg(host, root) {
         pill.setAttribute("aria-hidden", "true");
         bar.appendChild(pill);
       }
-      // Der Besitzer führt die Kapsel selbst (Wischen zwischen Stockwerken im Plan, 1.162.0): nur ihre Lage beim gewählten Knopf merken, nichts bewegen
+      // Die Kapsel wird gerade anders geführt (data-seg-hold, z.B. beim Ziehen mit dem Finger): nur ihre Lage beim gewählten Knopf merken, nichts bewegen
       if (bar.hasAttribute("data-seg-hold")) {
         if (fresh) instant(pill, rect);
         host._segLast.set(key, { ...rect, live: null, start: null, t: 0 });
@@ -258,7 +258,7 @@ export function installSeg(host, root) {
   });
   host._segMO.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   host._segKeyOf = keyOf;
-  // Kapsel greifen (1.163.0, Wunsch des Nutzers 2026-12-06): den gewählten Reiter mit dem Finger packen, hinüberziehen und loslassen
+  // Kapsel greifen: den gewählten Reiter mit dem Finger packen, hinüberziehen und loslassen
   // Ein neuer Finger beendet die Sperre für den Klick nach dem Ziehen
   // (2.23.1): nach einer Bewegung schickt der Browser oft gar keinen Klick,
   // dann schluckte die Sperre sonst den nächsten echten Tipp in der Leiste.
@@ -286,7 +286,7 @@ export function installSeg(host, root) {
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
   root.addEventListener("click", onClick, true);
-  // Die Karte fürs Dashboard kommt und geht mit ihrer Seite: dann hört der Baustein ganz auf (das Panel lebt so lange wie sein iframe)
+  // stop(): Baustein ganz beenden, wenn das Panel-Element ausgehängt wird (disconnectedCallback); beim Wiedereinhängen neu installiert
   return {
     stop() {
       root.removeEventListener("pointerdown", onDown, { passive: true });

@@ -3,9 +3,10 @@ Einstellungen eines Hubs für das Panel lesen und speichern.
 
 Das Panel bearbeitet dieselben Options wie der Optionsdialog von Home
 Assistant, nicht eine Kopie: gespeichert wird über async_update_entry, der
-Update-Listener in __init__.py lädt wie gewohnt nur bei geändertem
-Abfrageintervall oder geänderter Purge-Zeit neu. Die Wertebereiche stehen
-hier einmal und gelten für beide Oberflächen.
+Update-Listener in __init__.py lädt wie gewohnt nur neu, wenn sich
+Abfrageintervall, Purge-Zeit, Ping ein/aus oder das Ping-Intervall ändern
+(__init__._reload_signature). Die Wertebereiche stehen hier einmal und
+gelten für beide Oberflächen.
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ from .const import (
 SCAN_INTERVAL_RANGE = (10, 3600)
 OFFLINE_AFTER_RANGE = (1, 2880)
 PURGE_DAYS_RANGE = (0, 3650)
-# Gleicher Wert wie ping.PING_INTERVAL_RANGE (dort ohne Import-Kreis).
+# Einzige Definition; ping.py und config_flow.py importieren den Wert von hier.
 PING_INTERVAL_RANGE = (30, 3600)
 
 BOOL_OPTIONS: tuple[tuple[str, bool], ...] = (

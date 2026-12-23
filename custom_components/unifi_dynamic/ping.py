@@ -4,9 +4,11 @@ Antwortzeit der Clients per Ping (ICMP).
 Pingt in einem festen Intervall alle Clients, die laut UniFi gerade online
 sind und eine IP haben - die IP kommt aus UniFi, damit klappt es auch mit
 DHCP ohne Pflege. Pro Client und Runde gehen mehrere Pings raus; die Werte
-landen in 5-Minuten-Blöcken (24 Stunden, eigene Datei) für das Panel. Die
-Entitäten (Ping, Paketverlust) jedes Clients zeigen den letzten
-abgeschlossenen 5-Minuten-Block und ändern sich damit höchstens alle 5 Minuten.
+landen in 5-Minuten-Blöcken (24 Stunden) und Stunden-Blöcken (31 Tage) in
+einer eigenen Datei, für das Panel. Der Zustand der Entitäten (Ping,
+Paketverlust) jedes Clients ist der letzte abgeschlossene 5-Minuten-Block und
+ändert sich damit höchstens alle 5 Minuten. Die 24-Stunden-Attribute
+enthalten auch den laufenden Block (siehe sensor._PingSensor).
 
 Kennzahlen:
 - Median statt Mittelwert: ein einzelner Ausreisser (Handy wacht gerade auf)

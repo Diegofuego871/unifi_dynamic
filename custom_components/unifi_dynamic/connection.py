@@ -30,6 +30,7 @@ from .const import (
 TEST_TIMEOUT = ClientTimeout(total=20)
 
 # Fehlercodes, gleich benannt wie in strings.json ("config.error").
+# site_not_found gibt es nur im Panel (Text connErr_site_not_found).
 ERR_INVALID_AUTH = "invalid_auth"
 ERR_CANNOT_CONNECT = "cannot_connect"
 ERR_ALREADY_CONFIGURED = "already_configured"

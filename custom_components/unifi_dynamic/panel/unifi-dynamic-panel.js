@@ -10,20 +10,23 @@
  * Browser abhängig machen. Ein Custom Element mit manuellem DOM-Handling
  * kommt ganz ohne das aus.
  *
- * Datenquelle: die WebSocket-Befehle unifi_dynamic/list_clients,
- * unifi_dynamic/remove_client, unifi_dynamic/exclude_client und
- * unifi_dynamic/unexclude_client aus __init__.py - dünne Wrapper um
+ * Datenquelle: die WebSocket-Befehle unifi_dynamic/* aus __init__.py
+ * (registriert in _async_register_websocket_commands), z.B. list_clients,
+ * remove_client, exclude_client und unexclude_client - dünne Wrapper um
  * dieselbe Coordinator-Logik, die auch die Push-Aktionen und der Service
- * unifi_dynamic.remove_client nutzen.
+ * unifi_dynamic.remove_client nutzen. Dazu Hubs, Einstellungen, Verbindung,
+ * Verläufe (Verfügbarkeit, Ping, WLAN), Geräteverknüpfung und Version.
  *
  * Ein Tipp auf eine Zeile öffnet die Geräteansicht (Dialog) mit allen Daten,
  * den HA-Entitäten und denselben Aktionen wie das Zeilenmenü. Push-Meldungen
  * verlinken per ?entry=...&mac=... auf diese Ansicht (siehe _checkDeepLink).
  *
- * Läuft in panel.html, die Home Assistant als eingebautes iframe-Panel
- * einbettet. Kopfzeile, Menü-Button und Titel rendert HA selbst um das
- * iframe herum; dieses Element füllt das iframe und bekommt sein hass-
- * Objekt von panel.html (aus dem Elternfenster).
+ * Läuft auf zwei Arten (siehe frame.js): in panel.html, die Home Assistant
+ * vor 2026.9 als eingebautes iframe-Panel einbettet (Kopfzeile, Menü-Button
+ * und Titel rendert HA selbst um das iframe herum; das hass-Objekt kommt von
+ * panel.html aus dem Elternfenster), oder seit 2.21.0 als eigenes Panel über
+ * entry.js (handle_safe_area; HA setzt hass selbst, das Panel zeichnet
+ * seinen Kopf selbst).
  */
 
 // Wie lange ein Verbindungsunterbruch still überbrückt wird, bevor die
@@ -1739,7 +1742,8 @@ class UnifiDynamicPanel extends HTMLElement {
     return this._versionRowHtml({ v, d, hacs, a, installed, latest, url, inProgress, restart, canInstall, beta, betaBlocked, preSwitch }) + this._prereleaseOptHtml();
   }
 
-  // Schalter "Vorabversionen anzeigen" unter dem Versionskasten (pro Benutzer).
+  // Schalter "Vorabversionen anzeigen" unter dem Versionskasten (gilt für die
+  // ganze Instanz, unifi_dynamic/set_panel).
   _prereleaseOptHtml() {
     const t = (k) => this._t(k);
     const esc = (x) => this._escape(x);
@@ -2305,7 +2309,7 @@ class UnifiDynamicPanel extends HTMLElement {
 
   // ---------------------------------------------------------------------
   // Ping (Antwortzeit): Tabellenzelle, Abschnitt in der Geräteansicht und
-  // Schalter für die Entitäten. Verlauf über unifi_dynamic/ping_history.
+  // Hinweis auf die Entitäten. Verlauf über unifi_dynamic/ping_history.
   // ---------------------------------------------------------------------
 
   _pingCellHtml(c) {
