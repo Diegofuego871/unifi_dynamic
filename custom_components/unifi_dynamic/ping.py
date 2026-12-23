@@ -190,7 +190,6 @@ class PingMonitor:
         # Nach async_stop: eine noch laufende Runde zeichnet nichts mehr auf
         # und plant kein spätes Speichern auf dieselbe Datei.
         self._stopped = False
-        self.last_round: float | None = None
 
     # -- Lebenszyklus ------------------------------------------------------
 
@@ -304,7 +303,6 @@ class PingMonitor:
             if self._stopped:
                 return
             self._record(targets, results, now)
-            self.last_round = now
             changed = self._update_entities(now)
         finally:
             self._running = False

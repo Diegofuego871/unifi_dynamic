@@ -762,11 +762,6 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         """True, sobald genug Abfragen hintereinander fehlgeschlagen sind."""
         return self._offline
 
-    @property
-    def failures(self) -> int:
-        """Aufeinanderfolgende fehlgeschlagene Abfragen."""
-        return self._failures
-
     @callback
     def _fire_contact_callback(
         self, offline: bool, seconds: float | None, failures: int
@@ -1507,18 +1502,6 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             removed[1],
         )
         return removed
-
-    @property
-    def last_contact(self) -> float | None:
-        """Zeitpunkt des letzten erfolgreichen Polls, falls es einen gab."""
-        return self._anchor
-
-    @property
-    def contact_gap(self) -> float | None:
-        """Sekunden seit dem letzten erfolgreichen Poll, sonst None."""
-        if self._anchor is None:
-            return None
-        return time.time() - self._anchor
 
     def _entity_entries_for_mac(
         self, entries: list[er.RegistryEntry], mac: str

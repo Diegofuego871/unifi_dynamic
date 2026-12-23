@@ -32,10 +32,6 @@ class PeriodicSaver:
         self._delay = delay
         self._pending = False
 
-    @property
-    def store(self) -> Store[Any]:
-        return self._store
-
     @callback
     def schedule(self) -> None:
         """Änderung melden; plant höchstens einen Schreibvorgang."""

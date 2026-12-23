@@ -128,10 +128,6 @@ def _version_key(value: str | None) -> tuple[int, ...]:
     return (int(major), int(minor or 0), int(patch or 0), rank, int(num or 0))
 
 
-def is_prerelease(value: str | None) -> bool:
-    return _version_key(value)[3] < 3
-
-
 def compare_versions(a: str | None, b: str | None) -> int:
     """1, wenn a neuer ist als b; -1, wenn älter; 0 bei Gleichstand."""
     x, y = _version_key(a), _version_key(b)
