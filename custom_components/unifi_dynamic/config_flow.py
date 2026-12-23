@@ -98,13 +98,6 @@ def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
 
 
 
-async def _test_connection(
-    hass: HomeAssistant, host: str, api_key: str, verify_ssl: bool
-) -> None:
-    """Wirft eine Exception, wenn Host oder API-Key nicht funktionieren."""
-    await connection.async_test_connection(hass, host, api_key, verify_ssl)
-
-
 def _client_options(
     hass: HomeAssistant, entry_id: str, selected: list[str]
 ) -> list[selector.SelectOptionDict]:
