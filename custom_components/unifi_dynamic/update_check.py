@@ -235,6 +235,11 @@ def async_start_daily(hass: HomeAssistant) -> None:
 
     async def _first(_now: Any) -> None:
         await _run()
+        # Während der Abfrage gestoppt (letzter Hub entladen): keinen
+        # Zeitgeber an die verworfene Liste hängen. Nach einem Neustart der
+        # Prüfung gehört der Schlüssel einer neuen Liste mit eigenem Zeitgeber.
+        if hass.data.get(_TIMER_KEY) is not unsubs:
+            return
         unsubs.append(async_track_time_interval(hass, _run, DAILY))
 
     unsubs.append(async_call_later(hass, random.randint(*FIRST_CHECK_DELAY), _first))
