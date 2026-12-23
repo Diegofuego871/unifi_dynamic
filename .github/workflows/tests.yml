@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Nur Lesezugriff für den GITHUB_TOKEN; kein Schritt schreibt ins Repo.
+permissions:
+  contents: read
+
 jobs:
   python:
     name: Python (Home Assistant ${{ matrix.homeassistant }})
