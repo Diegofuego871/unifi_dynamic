@@ -94,9 +94,8 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
   // Ping nur mit ?ping=1 (sonst wie vor 2.14.0, damit ältere Tests gleich bleiben)
   const pingOn = new URLSearchParams(location.search).get("ping") === "1";
   window.__opts = { entry1: { ...baseOpts(), ping_enabled: pingOn, ping_interval: 60 }, entry2: { ...baseOpts(), scan_interval: 60, ping_enabled: false, ping_interval: 60 } };
-  // Ping (erfunden): Status je Hub, Entitäten je MAC, Antwortverhalten je Client
+  // Ping (erfunden): Status je Hub, Antwortverhalten je Client
   window.__pingStatus = { entry1: pingOn ? "ok" : "disabled", entry2: "disabled" };
-  window.__pingEntities = {};
   window.__pingCalls = [];
   const pingProfile = (c, i) => (i % 5 === 3 ? "silent" : i % 7 === 2 ? "lossy" : "ok");
   const pingSummary = (c) => {
@@ -278,12 +277,12 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
         const spanOf = { "24h": 86400, "7d": 604800, "30d": 2592000 };
         const c = clients.find((x) => x.mac === msg.mac && x.entry_id === msg.entry_id);
         const st = window.__pingStatus[msg.entry_id];
-        if (!c || st !== "ok") return { status: st, interval: 60, bucket: 300, buckets: [], summary: null, last: null, entity: false, now: Date.now() / 1000 };
+        if (!c || st !== "ok") return { status: st, interval: 60, bucket: 300, buckets: [], summary: null, last: null, now: Date.now() / 1000 };
         const fresh = window.__pingFresh && window.__pingFresh.includes(msg.mac);
         const sm = pingSummary(c);
         return { status: "ok", interval: 60, range, span: spanOf[range], bucket: range === "24h" ? 300 : 3600, buckets: fresh ? [] : pingBuckets(c, range),
           summary: fresh ? null : { ...sm, median: sm.median == null ? null : +(sm.median * (range === "30d" ? 1.3 : range === "7d" ? 1.15 : 1)).toFixed(1) }, last: null,
-          entity: !!window.__pingEntities[msg.mac], now: Date.now() / 1000 };
+          now: Date.now() / 1000 };
       }
       if (msg.type === "unifi_dynamic/signal_history") {
         (window.__sigCalls = window.__sigCalls || []).push(msg);
@@ -306,12 +305,6 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
         return { range, span, bucket: size, buckets: out, now,
           summary: { median: meds[Math.floor(meds.length / 2)], best: Math.max(...out.map((b) => b[3])), worst: Math.min(...out.map((b) => b[2])), samples: out.length * 10, blocks: out.length,
             aps: [{ ap_mac: "ap:01", share: 80, name: c.ap_name || "Küche" }, { ap_mac: "ap:02", share: 20, name: "Wohnzimmer" }] } };
-      }
-      if (msg.type === "unifi_dynamic/ping_entity") {
-        window.__pingCalls.push(msg);
-        const was = !!window.__pingEntities[msg.mac];
-        window.__pingEntities[msg.mac] = msg.enabled;
-        return { changed: was !== msg.enabled };
       }
       if (msg.type === "unifi_dynamic/set_connection") {
         (window.__connCalls = window.__connCalls || []).push(msg);
@@ -360,7 +353,7 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
         const stats = { avail: i % 6 === 5 ? null : { pct: i % 4 === 1 ? 99.6 : 100, outages: i % 4 === 1 ? 2 : 0, longest: i % 4 === 1 ? 1860 : 0, covered: 86400 },
           signal: c.is_wired || typeof c.signal !== "number" ? null : { median: c.signal - 1 } };
         return { ...c, stats, linked_device: links[c.mac] ? summary(links[c.mac]) : null,
-          ping: ps ? { median: ps.median, loss: ps.loss, status: ps.status, entity: !!window.__pingEntities[c.mac] } : null };
+          ping: ps ? { median: ps.median, loss: ps.loss, status: ps.status } : null };
       }) };
       if (msg.type === "unifi_dynamic/list_devices") {
         if (window.__listDevicesFails) throw new Error("boom");
