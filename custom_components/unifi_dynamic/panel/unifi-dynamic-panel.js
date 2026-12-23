@@ -4045,7 +4045,7 @@ class UnifiDynamicPanel extends HTMLElement {
   _headerCellHtml(key, label) {
     const active = this._sortKey === key;
     const arrow = active ? (this._sortDir === "desc" ? "▼" : "▲") : "";
-    return `<th class="sortable c-${key === "seen_at" ? "seen_at" : key}" data-sort-key="${key}">${this._escape(
+    return `<th class="sortable c-${key}" data-sort-key="${key}">${this._escape(
       label
     )}<span class="sort-arrow">${arrow}</span></th>`;
   }
