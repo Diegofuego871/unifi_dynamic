@@ -46,6 +46,7 @@ chk("summary no reply", P.summarize([[0,None,None,3,0]])["status"]=="no_reply")
 chk("summary empty", P.summarize([]) is None)
 class Entry:
     def __init__(s,opts): s.options=opts; s.entry_id="e1"
+    def async_create_background_task(s,hass,coro,name): return hass.async_create_background_task(coro,name)
 class Coord:
     def __init__(s,e): s.entry=e; s.rows=[]
     def panel_clients(s): return s.rows

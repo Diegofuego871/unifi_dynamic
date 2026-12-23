@@ -187,6 +187,9 @@ class PingMonitor:
         self._unsub: Callable[[], None] | None = None
         self._listeners: list[Callable[[], None]] = []
         self._running = False
+        # Nach async_stop: eine noch laufende Runde zeichnet nichts mehr auf
+        # und plant kein spätes Speichern auf dieselbe Datei.
+        self._stopped = False
         self.last_round: float | None = None
 
     # -- Lebenszyklus ------------------------------------------------------
@@ -212,11 +215,13 @@ class PingMonitor:
             name=f"{DOMAIN} ping {self.entry.entry_id}",
         )
         # Erste Runde kurz nach dem Start, nicht erst nach einem Intervall.
-        self.hass.async_create_background_task(
-            self._async_round(), f"{DOMAIN} ping first round"
+        # An den Entry gebunden: Home Assistant bricht sie beim Entladen ab.
+        self.entry.async_create_background_task(
+            self.hass, self._async_round(), f"{DOMAIN} ping first round"
         )
 
     async def async_stop(self) -> None:
+        self._stopped = True
         if self._unsub is not None:
             self._unsub()
             self._unsub = None
@@ -272,7 +277,7 @@ class PingMonitor:
         return targets
 
     async def _async_round(self) -> None:
-        if self._running or self.status != STATUS_OK:
+        if self._running or self._stopped or self.status != STATUS_OK:
             return
         self._running = True
         try:
@@ -295,6 +300,9 @@ class PingMonitor:
                     _LOGGER.warning("Ping-Runde fehlgeschlagen: %s", err)
                     return
                 results = {host.address: host for host in hosts}
+            # Während der Runde entladen: Ergebnis verwerfen (siehe _stopped).
+            if self._stopped:
+                return
             self._record(targets, results, now)
             self.last_round = now
             changed = self._update_entities(now)
