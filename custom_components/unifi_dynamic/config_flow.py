@@ -144,10 +144,7 @@ def _notify_options(hass: HomeAssistant) -> list[selector.SelectOptionDict]:
         selector.SelectOptionDict(value=NOTIFY_NONE, label=msg.label(lang, "notify_none"))
     ]
 
-    try:
-        services = hass.services.async_services_for_domain("notify")
-    except AttributeError:  # ältere Home-Assistant-Versionen
-        services = hass.services.async_services().get("notify", {})
+    services = hass.services.async_services_for_domain("notify")
 
     known: set[str] = set()
     for name in sorted(services):
