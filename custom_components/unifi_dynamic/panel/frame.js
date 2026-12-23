@@ -12,7 +12,6 @@
 // bei Home Assistant).
 export const THEME_VARS = [
   "--primary-background-color",
-  "--secondary-background-color",
   "--card-background-color",
   "--primary-text-color",
   "--secondary-text-color",
