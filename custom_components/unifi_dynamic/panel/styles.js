@@ -838,10 +838,6 @@ export const PANEL_CSS = `
         .muted {
           color: var(--udc-text3);
         }
-        .mono {
-          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: 13px;
-        }
         .linked-link {
           display: inline-flex;
           align-items: center;
@@ -872,40 +868,6 @@ export const PANEL_CSS = `
         .conn > svg {
           width: 16px;
           height: 16px;
-        }
-        .bars {
-          display: inline-flex;
-          align-items: flex-end;
-          gap: 2px;
-          height: 13px;
-          margin-left: 3px;
-        }
-        .bars i {
-          width: 3px;
-          border-radius: 1px;
-          background: var(--udc-text3);
-          opacity: 0.35;
-        }
-        .bars i:nth-child(1) { height: 4px; }
-        .bars i:nth-child(2) { height: 7px; }
-        .bars i:nth-child(3) { height: 10px; }
-        .bars i:nth-child(4) { height: 13px; }
-        .bars.s4 i,
-        .bars.s3 i:nth-child(-n+3) {
-          background: var(--udc-success);
-          opacity: 1;
-        }
-        .bars.s2 i:nth-child(-n+2) {
-          background: var(--udc-warning);
-          opacity: 1;
-        }
-        .bars.s1 i:nth-child(1) {
-          background: var(--udc-error);
-          opacity: 1;
-        }
-        /* Offline: letzter bekannter Wert, grau statt farbig. */
-        .bars.stale i {
-          background: var(--udc-text3) !important;
         }
         .seen small {
           display: block;
@@ -3932,10 +3894,6 @@ export const PANEL_CSS = `
         }
         .ping-entity-note {
           margin: 12px 0 0;
-        }
-        .ping-entity {
-          margin-top: 8px;
-          border-bottom: none;
         }
         .sw-btn {
           position: relative;
