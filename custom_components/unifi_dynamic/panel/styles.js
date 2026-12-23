@@ -1648,10 +1648,6 @@ export const PANEL_CSS = `
           font-size: 14px;
         }
         /* Verfügbarkeit (Zeitstrahl) */
-        .dlg-body h3.avail-h3 {
-          justify-content: space-between;
-          flex-wrap: wrap;
-        }
         .avail-range {
           display: inline-flex;
           padding: 2px;
@@ -3836,13 +3832,6 @@ export const PANEL_CSS = `
         }
         section.ping {
           margin-top: 18px;
-        }
-        .ping-range {
-          color: var(--udc-text3);
-          font-size: 12px;
-          font-weight: 400;
-          text-transform: none;
-          letter-spacing: 0;
         }
         .ping-stats {
           display: grid;

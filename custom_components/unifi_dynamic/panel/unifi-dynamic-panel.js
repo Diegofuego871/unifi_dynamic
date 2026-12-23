@@ -2372,7 +2372,7 @@ class UnifiDynamicPanel extends HTMLElement {
       .join("")}</span></div>`;
   }
 
-  _pingSectionHtml(c, inStat = false) {
+  _pingSectionHtml(c) {
     // Nur wenn der Hub misst (list_clients liefert dann "ping").
     if (!c.ping) return "";
     this._ensurePing(c);
@@ -2383,9 +2383,7 @@ class UnifiDynamicPanel extends HTMLElement {
     const data = h && h.key === `${c.entry_id}|${c.mac}|${range}` ? h.data : null;
     // Die Werte gibt es immer auch als Sensoren am Gerät (für jeden Client).
     const toggle = `<p class="opt-short ping-entity-note">${esc(t("pingEntityNote"))}</p>`;
-    const head = inStat
-      ? this._rangeSwitchHtml()
-      : `<h3 class="avail-h3"><span>${esc(t("pingTitle"))}</span><span class="ping-range">${esc(t("pingRange")[range])}</span></h3>`;
+    const head = this._rangeSwitchHtml();
     let body;
     if (!data && h && h.error) body = `<p class="dlg-note">${esc(h.error)}</p>`;
     else if (!data) body = this._availLoaderHtml(`ping|${h ? h.key : ""}`, h && h.startedAt);
@@ -2616,7 +2614,7 @@ class UnifiDynamicPanel extends HTMLElement {
       const hub = (this._settings && this._settings.data && this._settings.data.hub) || {};
       title = t("secCtlAvail");
       sub = [hub.title, hub.host].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
-      body = this._availSectionHtml(null, src, true);
+      body = this._availSectionHtml(null, src);
     } else {
       const c = this._dialogKey ? this._clientByKey(this._dialogKey) : null;
       if (!c) return this._closeStat();
@@ -2642,10 +2640,10 @@ class UnifiDynamicPanel extends HTMLElement {
         body = this._signalSectionHtml(c);
       } else if (st.kind === "ping") {
         title = t("tilePing");
-        body = this._pingSectionHtml(c, true);
+        body = this._pingSectionHtml(c);
       } else {
         title = t("tileAvail");
-        body = this._availSectionHtml(c, null, true);
+        body = this._availSectionHtml(c, null);
       }
     }
     // Kopf wie bei Gerätedialog und Einstellungen: Symbol der Kachel, Titel,
@@ -3049,23 +3047,11 @@ class UnifiDynamicPanel extends HTMLElement {
 
   // Zeitstrahl eines Clients (Geräteansicht) bzw. des Controllers
   // (Einstellungen, src.controller). Gleicher Zeitraum für beide.
-  _availSectionHtml(c, src = null, inStat = false) {
+  _availSectionHtml(c, src = null) {
     const t = (k) => this._t(k);
     const esc = (v) => this._escape(v);
     const range = this._availRange;
-    const switchHtml = `<span class="avail-range udc-seg" data-seg="range" role="group" aria-label="${esc(t("availRangeGroup"))}">${Object.keys(
-      AVAIL_RANGES
-    )
-      .map(
-        (r) =>
-          `<button type="button" data-dlg="avail-range" data-range="${r}" aria-pressed="${
-            r === range
-          }" class="${r === range ? "active" : ""}">${esc(t("availRanges")[r])}</button>`
-      )
-      .join("")}</span>`;
-    const head = inStat
-      ? `<div class="stat-range">${switchHtml}</div>`
-      : `<h3 class="avail-h3"><span>${esc(t(src && src.controller ? "secCtlAvail" : "secAvail"))}</span>${switchHtml}</h3>`;
+    const head = this._rangeSwitchHtml();
     const note = (text, extra = "") => `${head}<div class="avail"><p class="dlg-note">${esc(text)}${extra}</p></div>`;
 
     if (!src) {
