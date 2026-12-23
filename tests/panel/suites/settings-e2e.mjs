@@ -150,6 +150,13 @@ for (const mobile of [false, true]) {
     await p.waitForTimeout(300);
     check(`[${tag}] Einstellungen wieder offen: Versionsbereich da`, await ev(`return !!r.querySelector("dialog.settings .ver-slot .ver")`));
     await click('[data-set="close"].dlg-close');
+    // LOG-10: Der späte Ladefehler von Hub A landet nicht im Dialog von Hub B.
+    await p.evaluate(() => { window.__getOptsFailEntry = "entry1"; window.__getOptsFailDelay = 300; });
+    await ev(`const p=document.querySelector("unifi-dynamic-panel"); p._openSettings("entry1"); setTimeout(() => { p._closeSettings(); p._openSettings("entry2"); }, 50); return true`);
+    await p.waitForTimeout(700);
+    check(`[${tag}] Rennen A/B: Dialog von B ohne Fehler von A`, await ev(`const d=r.querySelector("dialog.settings"); return d.open && d.querySelector(".dlg-sub").textContent.includes("UniFi Werkstatt") && !d.querySelector(".dlg-error") && r.querySelector(".set-sec-sum")?.textContent.startsWith("Alle 60 s")`), await ev(`return r.querySelector("dialog.settings .dlg-body")?.innerText.slice(0, 120) || ""`));
+    await p.evaluate(() => { window.__getOptsFailEntry = null; });
+    await click('[data-set="close"].dlg-close');
     // Neu laden: Hub bleibt
     await p.reload();
     const f2 = await (await p.waitForSelector("#panel-frame")).contentFrame();

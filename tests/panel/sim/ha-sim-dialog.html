@@ -256,6 +256,11 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
       }
       if (msg.type === "unifi_dynamic/get_options") {
         if (window.__getOptsFails) throw new Error("boom");
+        // Langsamer Fehler nur für einen Hub (Rennen beim Hub-Wechsel, LOG-10).
+        if (window.__getOptsFailEntry === msg.entry_id) {
+          await new Promise((r) => setTimeout(r, window.__getOptsFailDelay || 0));
+          throw new Error(`boom ${msg.entry_id}`);
+        }
         await new Promise((r) => setTimeout(r, 40));
         const values = { ...window.__opts[msg.entry_id], purge_exclude: clients.filter((c) => c.entry_id === msg.entry_id && c.excluded).map((c) => c.mac) };
         return { hub: { ...hubInfo.find((h) => h.entry_id === msg.entry_id), clients: 0 }, values, panel: { ...window.__panelSettings },

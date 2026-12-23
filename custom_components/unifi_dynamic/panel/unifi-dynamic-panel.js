@@ -926,7 +926,8 @@ class UnifiDynamicPanel extends HTMLElement {
       this._settings.extraBase = { loader: this._loader, prerelease: Boolean(this._prerelease) };
       this._settings.extra = { ...this._settings.extraBase };
     } catch (err) {
-      if (!this._settings) return;
+      // Wie im Erfolgspfad: inzwischen anderer Hub offen, Fehler verwerfen.
+      if (!this._settings || this._settings.entryId !== entryId) return;
       this._settings.error = (err && err.message) || String(err);
     }
     this._settings.loading = false;
