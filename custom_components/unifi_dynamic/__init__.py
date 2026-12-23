@@ -955,7 +955,7 @@ def _hub_summary(coordinator: UnifiDynamicCoordinator) -> dict[str, Any]:
         "entry_id": entry.entry_id,
         "title": entry.title,
         "host": coordinator.host,
-        "clients": len(coordinator.panel_clients()),
+        "clients": coordinator.client_count,
         "ping": coordinator.ping.status if coordinator.ping is not None else "disabled",
     }
 

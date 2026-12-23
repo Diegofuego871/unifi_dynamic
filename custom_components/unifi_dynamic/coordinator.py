@@ -949,6 +949,11 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         reported = self._reported.get(mac.lower())
         return reported[1] if reported is not None else self.client_data(mac).get("rssi")
 
+    @property
+    def client_count(self) -> int:
+        """Anzahl der Zeilen von panel_clients() (eine pro Cache-Eintrag), ohne sie zu bauen."""
+        return len(self._client_cache)
+
     def panel_clients(self) -> list[dict[str, Any]]:
         """
         Eine Zeile pro Client dieses Hosts, für das Panel.

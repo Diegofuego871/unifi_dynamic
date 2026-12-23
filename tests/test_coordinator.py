@@ -127,3 +127,19 @@ async def test_history_saved_while_running(hass: HomeAssistant, aioclient_mock, 
     cache_key = f"{DOMAIN}_{entry.entry_id}_cache"
     assert MAC in hass_storage[cache_key]["data"]["client_cache"]
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_hub_summary_counts_without_building_rows(hass: HomeAssistant, aioclient_mock) -> None:
+    """PERF-04: Die Hub-Übersicht zählt die Clients, ohne alle Panel-Zeilen zu bauen; gleiche Zahl."""
+    from unittest.mock import patch
+
+    from custom_components.unifi_dynamic import _hub_summary
+
+    _mock(aioclient_mock, [CLIENT, {**CLIENT, "mac": "aa:bb:cc:00:00:01", "name": "Zweiter"}])
+    entry = await _setup(hass)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    expected = len(coordinator.panel_clients())
+    assert expected == 2
+    with patch.object(type(coordinator), "panel_clients", side_effect=AssertionError("panel_clients aufgerufen")):
+        assert _hub_summary(coordinator)["clients"] == expected
+    await hass.config_entries.async_unload(entry.entry_id)
