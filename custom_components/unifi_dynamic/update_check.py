@@ -84,9 +84,18 @@ async def async_latest_release(hass: HomeAssistant, force: bool = False) -> dict
                 result["error"] = f"HTTP {resp.status}"
             else:
                 data = await resp.json(content_type=None)
+                # Kein Objekt (Liste, null, Text): gleich behandelt wie
+                # ungültiges JSON, also als gemeldeter Fehler.
+                if not isinstance(data, dict):
+                    raise ValueError("invalid response")
                 tag = str(data.get("tag_name") or "").strip()
                 result["latest"] = tag[1:] if tag[:1] in ("v", "V") else tag or None
-                result["release_url"] = data.get("html_url")
+                # Nur Links auf GitHub übernehmen; sonst greift der Rückfall
+                # auf die Release-Seite in async_refresh_issue.
+                url = data.get("html_url")
+                result["release_url"] = (
+                    url if isinstance(url, str) and url.startswith("https://github.com/") else None
+                )
     except (asyncio.TimeoutError, ClientError, ValueError) as err:
         result["error"] = str(err) or type(err).__name__
 
