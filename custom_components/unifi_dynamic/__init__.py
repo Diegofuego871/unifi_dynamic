@@ -18,6 +18,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import (
+    Context,
     Event,
     HomeAssistant,
     ServiceCall,
@@ -25,6 +26,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
+from homeassistant.exceptions import Unauthorized, UnknownUser
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -1516,12 +1518,32 @@ def _result_to_dict(entry: ConfigEntry, result: PurgeResult) -> dict:
 
 
 @callback
+async def _async_require_admin(hass: HomeAssistant, context: Context) -> None:
+    """
+    Nur Administratoren dürfen Clients entfernen oder einen Purge auslösen.
+
+    Panel und WebSocket-Befehle verlangen das schon (require_admin); über
+    call_service konnte bisher jeder angemeldete Benutzer die Dienste
+    aufrufen. Automationen und Skripte ohne Benutzerkontext (user_id None)
+    laufen weiter. async_register_admin_service passt nicht: es gibt in
+    Home Assistant 2024.12 keine Dienst-Antwort zurück.
+    """
+    if context.user_id is None:
+        return
+    user = await hass.auth.async_get_user(context.user_id)
+    if user is None:
+        raise UnknownUser(context=context, user_id=context.user_id)
+    if not user.is_admin:
+        raise Unauthorized(context=context, user_id=context.user_id)
+
+
 def _async_register_services(hass: HomeAssistant) -> None:
     """Registriert die Services der Integration einmalig."""
     if hass.services.has_service(DOMAIN, SERVICE_PURGE_NOW):
         return
 
     async def _handle_purge_now(call: ServiceCall) -> ServiceResponse:
+        await _async_require_admin(hass, call.context)
         dry_run = bool(call.data.get(ATTR_DRY_RUN, False))
         wanted = call.data.get(ATTR_ENTRY_ID)
 
@@ -1556,6 +1578,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
     )
 
     async def _handle_remove_client(call: ServiceCall) -> ServiceResponse:
+        await _async_require_admin(hass, call.context)
         wanted_entry = call.data.get(ATTR_ENTRY_ID)
         targets: list[tuple[str | None, str]] = []
 
