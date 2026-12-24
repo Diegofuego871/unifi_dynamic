@@ -112,3 +112,50 @@ async def test_interval_round_after_unload_does_not_record(hass: HomeAssistant, 
         await hass.async_block_till_done()
     assert not monitor._saver._pending
     assert monitor._last == before
+
+
+async def test_ping_entities_not_written_on_every_poll(
+    hass: HomeAssistant, aioclient_mock, freezer
+) -> None:
+    """
+    PERF-02: Die Ping-Entitäten schreiben nicht bei jedem Controller-Poll,
+    sondern nur, wenn die Messung einen neuen Block abschliesst.
+    """
+    from homeassistant.helpers import entity_registry as er
+
+    _mock(aioclient_mock)
+    # Start kurz nach einer Blockgrenze, damit die Polls im selben Block liegen.
+    now = dt_util.utcnow().timestamp()
+    freezer.move_to(dt_util.utc_from_timestamp(now - (now % 300) + 300 + 5))
+
+    async def multiping(addresses, **_kwargs):
+        return [_Host(a) for a in addresses]
+
+    with patch.object(icmplib, "async_ping", _ping_ok), patch.object(icmplib, "async_multiping", multiping):
+        entry = await _setup(hass)
+        ent_reg = er.async_get(hass)
+        ids = [
+            ent_reg.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}.{entry.entry_id}.{kind}.{MAC}")
+            for kind in ("ping", "packet_loss")
+        ]
+        assert all(ids)
+        writes: list[str] = []
+        hass.bus.async_listen(
+            "state_changed",
+            lambda ev: writes.append(ev.data["entity_id"]) if ev.data["entity_id"] in ids else None,
+        )
+        # Vier Controller-Polls und zwei Ping-Runden innerhalb eines Blocks.
+        for _ in range(4):
+            freezer.tick(timedelta(seconds=30))
+            async_fire_time_changed(hass, dt_util.utcnow())
+            await hass.async_block_till_done()
+        assert writes == []
+
+        # Nächster Block: jetzt schreiben beide Entitäten (Block geschlossen).
+        freezer.tick(timedelta(seconds=300))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(seconds=60))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        assert sorted(set(writes)) == sorted(ids)

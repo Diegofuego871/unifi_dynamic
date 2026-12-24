@@ -262,10 +262,12 @@ class _PingSensor(_UnifiDynamicSensor):
     Basis der Ping-Entitäten: Werte des letzten abgeschlossenen 5-Minuten-
     Blocks.
 
-    Der Zustand ändert sich höchstens alle 5 Minuten. Geschrieben wird die
-    Entität zusätzlich bei jedem Poll des Controllers (CoordinatorEntity);
-    die 24-Stunden-Attribute enthalten den laufenden Block und können sich
-    dabei ändern. Ohne Messwert (Client offline, Ping aus) unbekannt.
+    Geschrieben wird nur, wenn die Messung einen Block abschliesst oder sich
+    ein Wert ändert (Listener der Messung), also höchstens alle 5 Minuten.
+    Die Polls des Controllers schreiben diese Entitäten nicht: die
+    24-Stunden-Attribute enthalten den laufenden Block, jeder Poll legte
+    sonst eine neue Zeile im Recorder an. Ohne Messwert (Client offline,
+    Ping aus) unbekannt.
 
     Die Attribute kommen nicht in den Recorder: sie ändern sich laufend und
     würden jedes Mal eine neue Attribut-Zeile anlegen. Live bleiben sie
@@ -282,6 +284,10 @@ class _PingSensor(_UnifiDynamicSensor):
         monitor = self.coordinator.ping
         if monitor is not None:
             self.async_on_remove(monitor.async_add_listener(self.async_write_ha_state))
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Polls des Controllers ändern Ping-Werte nicht, siehe Klasse."""
 
     @property
     def _last(self) -> dict[str, Any] | None:

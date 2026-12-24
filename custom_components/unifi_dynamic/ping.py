@@ -348,10 +348,12 @@ class PingMonitor:
         die nicht mehr gepingt werden. Ein Client zählt nur, solange er in
         dieser Runde gepingt wurde und sein letzter Block frisch ist (höchstens
         ein Intervall plus einen Block alt); sonst ist die Entität unbekannt.
-        Rückgabe: ob sich ein Wert geändert hat.
+        Rückgabe: ob sich ein Wert geändert oder ein Block geschlossen hat
+        (dann ändern sich die 24-Stunden-Attribute der Entitäten).
         """
         start = now - (now % PING_BUCKET_SECONDS)
-        for mac in [m for m, o in self._open.items() if o[0] != start]:
+        closing = [m for m, o in self._open.items() if o[0] != start]
+        for mac in closing:
             self._close(mac)
         oldest = start - PING_BUCKET_SECONDS - ping_interval(self.entry)
         values: dict[str, dict[str, Any]] = {}
@@ -368,7 +370,7 @@ class PingMonitor:
                 "loss": summary["loss"],
                 "ip": last.get("ip"),
             }
-        changed = values != self._entity
+        changed = values != self._entity or bool(closing)
         self._entity = values
         return changed
 
@@ -421,7 +423,8 @@ class PingMonitor:
         # "laufend" und erschienen in 7 und 30 Tagen auch ausserhalb des
         # Zeitraums.
         start = now - (now % PING_BUCKET_SECONDS)
-        for mac in [m for m, o in self._open.items() if o[0] != start]:
+        closing = [m for m, o in self._open.items() if o[0] != start]
+        for mac in closing:
             self._close(mac)
         hour_start = now - (now % PING_HOUR_SECONDS)
         for mac in [m for m, h in self._open_hour.items() if h[0] != hour_start]:
