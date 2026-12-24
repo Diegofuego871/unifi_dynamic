@@ -686,10 +686,12 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
     def _credit_downtime(self) -> None:
         """
-        Schreibt eine HA-Ausfallzeit allen _seen_at gut.
+        Schreibt eine Lücke ohne erfolgreichen Poll allen _seen_at gut.
 
-        Ohne das würde ein Neustart nach längerem Stillstand alle Clients
-        gleichzeitig als stale einstufen und in einem Lauf löschen.
+        Läuft beim Laden des Caches (HA-Stillstand) und vor dem Merge jedes
+        erfolgreichen Polls (Controller-Ausfall). Ohne das würde der erste
+        Purge nach einer langen Lücke alle Clients, die gerade nicht im Netz
+        sind, gleichzeitig als stale einstufen und in einem Lauf löschen.
         """
         if self._anchor is None or not self._client_cache:
             return
@@ -1127,6 +1129,12 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # auslösen.
         first_fill = not self._client_cache
         new_macs = [mac for mac in fresh if mac not in self._client_cache]
+
+        # Erster Erfolg nach einer langen Lücke ohne Kontakt zum Controller:
+        # die Lücke wie bei einem HA-Stillstand gutschreiben, bevor gemerged
+        # wird. Sonst zählte die ganze Ausfallzeit zum Purge-Alter der Clients,
+        # die gerade nicht im Netz sind, und der nächste Purge entfernte sie.
+        self._credit_downtime()
 
         self._log_name_changes(fresh)
 

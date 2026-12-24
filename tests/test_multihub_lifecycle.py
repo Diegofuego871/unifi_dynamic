@@ -21,6 +21,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.unifi_dynamic.const import DOMAIN
 
 MAC = "aa:bb:cc:00:12:34"
+GITHUB_LATEST = "https://api.github.com/repos/Diegofuego871/unifi_dynamic/releases/latest"
 CLIENT = {"mac": MAC, "name": "Laptop", "ip": "192.0.2.10", "is_wired": True}
 
 
@@ -143,3 +144,37 @@ async def test_reload_during_outage_clears_offline_notification(
     await hass.async_block_till_done()
 
     assert nid not in pn._async_get_or_create_notifications(hass)
+
+
+async def test_controller_outage_is_credited_to_purge_age(
+    hass, aioclient_mock, freezer
+):
+    """LOG-05: Eine lange Controller-Ausfallzeit zählt nicht zum Purge-Alter."""
+    host = "10.0.0.1"
+    _mock(aioclient_mock, host, [CLIENT])
+    entry = await _setup(hass, host)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    seen_before = coordinator._client_cache[MAC]["_seen_at"]
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        f"https://{host}/proxy/network/api/s/default/stat/sta", status=500, text="x"
+    )
+    # Der Zeitsprung löst auch die tägliche Update-Prüfung aus.
+    aioclient_mock.get(GITHUB_LATEST, json={"tag_name": "v0.0.1"})
+    freezer.tick(timedelta(days=20))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+
+    # Controller zurück, der Client ist gerade nicht im Netz.
+    aioclient_mock.clear_requests()
+    _mock(aioclient_mock, host, [])
+    aioclient_mock.get(GITHUB_LATEST, json={"tag_name": "v0.0.1"})
+    freezer.tick(timedelta(seconds=30))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+
+    seen_after = coordinator._client_cache[MAC]["_seen_at"]
+    # Die 20 Tage ohne Kontakt zum Controller sind gutgeschrieben, das
+    # Alter des Clients beträgt nur die Zeit seit dem letzten Erfolg.
+    assert seen_after - seen_before > 19 * 86400
