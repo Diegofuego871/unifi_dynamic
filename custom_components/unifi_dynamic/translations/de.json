@@ -158,7 +158,7 @@
               "ping_interval": "Intervall (Sekunden)"
             },
             "data_description": {
-              "ping_enabled": "Schickt pro Runde drei Pings an jeden Online-Client und hält Median, Schwankung und Paketverlust 24 Stunden lang fest. Viele Geräte antworten grundsätzlich nicht auf Ping (Windows-Firewall, schlafende Handys und IoT-Geräte, Firewall zwischen VLANs); sie erscheinen als „antwortet nicht auf Ping“, das ist kein Fehler. Home Assistant braucht die Berechtigung, ICMP-Pakete zu senden; fehlt sie, zeigt das Panel einen Hinweis. Standardmässig aus. Solange die Messung an ist, bekommt jeder Client die Sensoren „Ping“ (ms) und „Packet loss“ (%); beim Ausschalten verschwinden sie wieder. Bei vielen Clients wächst dadurch der Recorder spürbar – bei Bedarf das Intervall erhöhen oder die Sensoren vom Recorder ausschliessen.",
+              "ping_enabled": "Schickt pro Runde drei Pings an jeden Online-Client und hält Median, Schwankung und Paketverlust fest: 24 Stunden in 5-Minuten-Blöcken, 31 Tage in Stunden-Blöcken. Viele Geräte antworten grundsätzlich nicht auf Ping (Windows-Firewall, schlafende Handys und IoT-Geräte, Firewall zwischen VLANs); sie erscheinen als „antwortet nicht auf Ping“, das ist kein Fehler. Home Assistant braucht die Berechtigung, ICMP-Pakete zu senden; fehlt sie, zeigt das Panel einen Hinweis. Standardmässig aus. Solange die Messung an ist, bekommt jeder Client die Sensoren „Ping“ (ms) und „Packet loss“ (%); beim Ausschalten verschwinden sie wieder. Bei vielen Clients wächst dadurch der Recorder spürbar – bei Bedarf das Intervall erhöhen oder die Sensoren vom Recorder ausschliessen.",
               "ping_interval": "Abstand zwischen zwei Runden. 60 Sekunden sind ein guter Kompromiss; kürzere Intervalle erzeugen vor allem mehr Netzwerkverkehr."
             }
           }
@@ -169,7 +169,7 @@
   "services": {
     "purge_now": {
       "name": "Purge jetzt ausführen",
-      "description": "Führt den Purge sofort aus, statt auf den täglichen Lauf zu warten.",
+      "description": "Führt den Purge sofort aus, statt auf den täglichen Lauf zu warten. Nur für Administratoren; Automationen und Skripte ohne Benutzer laufen weiter.",
       "fields": {
         "dry_run": {
           "name": "Testlauf",
@@ -183,7 +183,7 @@
     },
     "remove_client": {
       "name": "Client entfernen",
-      "description": "Entfernt einzelne Clients sofort, unabhängig von der Schwelle für das automatische Entfernen und von der Ausnahmeliste. Gelöscht werden die Entitäten und das Gerät. Ist ein Client noch aktiv, legt ihn der nächste Abgleich wieder an, dann mit neuen Entity-IDs. Das Ergebnis kommt als Antwort der Aktion zurück.",
+      "description": "Entfernt einzelne Clients sofort, unabhängig von der Schwelle für das automatische Entfernen und von der Ausnahmeliste. Gelöscht werden die Entitäten und das Gerät. Ist ein Client noch aktiv, legt ihn der nächste Abgleich wieder an, dann mit neuen Entity-IDs. Das Ergebnis kommt als Antwort der Aktion zurück. Nur für Administratoren; Automationen und Skripte ohne Benutzer laufen weiter.",
       "fields": {
         "device_id": {
           "name": "Geräte",

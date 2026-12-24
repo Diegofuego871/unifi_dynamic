@@ -6,7 +6,9 @@
           "polling": "mdi:refresh",
           "cleanup": "mdi:trash-can-outline",
           "push": "mdi:cellphone-message",
-          "persistent": "mdi:bell-badge-outline"
+          "persistent": "mdi:bell-badge-outline",
+          "updates": "mdi:update",
+          "ping": "mdi:timer-outline"
         }
       }
     }

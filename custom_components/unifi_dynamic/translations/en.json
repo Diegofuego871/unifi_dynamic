@@ -158,7 +158,7 @@
               "ping_interval": "Interval (seconds)"
             },
             "data_description": {
-              "ping_enabled": "Sends three pings per round to every online client and keeps median, jitter and packet loss for 24 hours. Many devices never answer ping (Windows firewall, sleeping phones and IoT devices, firewalls between VLANs); they are listed as \"does not answer ping\", which is not an error. Home Assistant needs permission to send ICMP packets; if it is missing, the panel shows a notice. Off by default. While measuring is on, every client gets the sensors \"Ping\" (ms) and \"Packet loss\" (%); switching it off removes them. With many clients this adds noticeably to the recorder – raise the interval or exclude the sensors from the recorder if needed.",
+              "ping_enabled": "Sends three pings per round to every online client and keeps median, jitter and packet loss for 24 hours in 5-minute blocks and 31 days in hourly blocks. Many devices never answer ping (Windows firewall, sleeping phones and IoT devices, firewalls between VLANs); they are listed as \"does not answer ping\", which is not an error. Home Assistant needs permission to send ICMP packets; if it is missing, the panel shows a notice. Off by default. While measuring is on, every client gets the sensors \"Ping\" (ms) and \"Packet loss\" (%); switching it off removes them. With many clients this adds noticeably to the recorder – raise the interval or exclude the sensors from the recorder if needed.",
               "ping_interval": "Time between two rounds. 60 seconds is a good compromise; shorter intervals mainly create more network traffic."
             }
           }
@@ -169,7 +169,7 @@
   "services": {
     "purge_now": {
       "name": "Run purge now",
-      "description": "Runs the purge immediately instead of waiting for the daily run.",
+      "description": "Runs the purge immediately instead of waiting for the daily run. Administrators only; automations and scripts without a user keep working.",
       "fields": {
         "dry_run": {
           "name": "Dry run",
@@ -183,7 +183,7 @@
     },
     "remove_client": {
       "name": "Remove client",
-      "description": "Removes individual clients immediately, regardless of the threshold for automatic removal and of the exception list. Their entities and device are deleted. If a client is still active, the next sync creates it again, with new entity IDs. The result is returned as the action response.",
+      "description": "Removes individual clients immediately, regardless of the threshold for automatic removal and of the exception list. Their entities and device are deleted. If a client is still active, the next sync creates it again, with new entity IDs. The result is returned as the action response. Administrators only; automations and scripts without a user keep working.",
       "fields": {
         "device_id": {
           "name": "Devices",
