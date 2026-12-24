@@ -120,6 +120,8 @@ export const STRINGS = {
     connErr_invalid_auth: "API-Key ungültig. Der Controller lehnt den Key ab.",
     connErr_cannot_connect: "Host nicht erreichbar. Adresse und SSL-Einstellung prüfen.",
     connErr_invalid_host: "Bitte Host oder IP angeben.",
+    connErr_ssl_error:
+      "Zertifikat konnte nicht geprüft werden. Die meisten UniFi-Konsolen haben ein selbstsigniertes Zertifikat: \"SSL-Zertifikat prüfen\" ausschalten.",
     connErr_already_configured: "Dieser Host mit dieser Site wird bereits von einem anderen Hub verwendet.",
     connErr_site_not_found:
       "Die Site dieses Hubs gibt es auf dem neuen Host nicht. Site wechseln: Einstellungen → Geräte & Dienste → UniFi Dynamic Clients → Neu konfigurieren.",
@@ -495,6 +497,8 @@ export const STRINGS = {
     connErr_invalid_auth: "API key invalid. The controller rejects the key.",
     connErr_cannot_connect: "Host not reachable. Check address and SSL setting.",
     connErr_invalid_host: "Please enter a host or IP.",
+    connErr_ssl_error:
+      "Certificate could not be verified. Most UniFi consoles use a self-signed certificate: turn off \"Verify SSL certificate\".",
     connErr_already_configured: "This host and site are already used by another hub.",
     connErr_site_not_found:
       "This hub's site does not exist on the new host. To change the site: Settings → Devices & services → UniFi Dynamic Clients → Reconfigure.",

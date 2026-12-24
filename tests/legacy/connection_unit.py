@@ -6,7 +6,8 @@ import asyncio, sys, types, importlib.util
 # Stubs
 aio=types.ModuleType("aiohttp")
 class ClientError(Exception): pass
-aio.ClientError=ClientError; aio.ClientTimeout=lambda total: total
+class ClientSSLError(ClientError): pass
+aio.ClientError=ClientError; aio.ClientSSLError=ClientSSLError; aio.ClientTimeout=lambda total: total
 sys.modules["aiohttp"]=aio
 for m in ["homeassistant","homeassistant.config_entries","homeassistant.core","homeassistant.helpers","homeassistant.helpers.aiohttp_client"]:
     sys.modules[m]=types.ModuleType(m)

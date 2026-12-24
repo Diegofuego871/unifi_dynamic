@@ -12,7 +12,8 @@
         },
         "data_description": {
           "host": "Adresse des UniFi-Controllers, ohne https://",
-          "purge_days": "0 deaktiviert das automatische Entfernen."
+          "purge_days": "0 deaktiviert das automatische Entfernen.",
+          "verify_ssl": "Bei neuen Einrichtungen an. Die meisten UniFi-Konsolen haben ein selbstsigniertes Zertifikat, dann ausschalten. Ohne Prüfung geht der API-Key an den Host, ohne dessen Zertifikat zu prüfen."
         }
       },
       "site": {
@@ -54,7 +55,8 @@
       "cannot_connect": "Host nicht erreichbar. Adresse und SSL-Einstellung prüfen.",
       "invalid_auth": "API-Key ungültig. Der Controller lehnt den Key ab.",
       "invalid_host": "Bitte Host oder IP angeben.",
-      "already_configured": "Dieser Host mit dieser Site wird bereits von einem anderen Hub verwendet."
+      "already_configured": "Dieser Host mit dieser Site wird bereits von einem anderen Hub verwendet.",
+      "ssl_error": "Zertifikat konnte nicht geprüft werden. Die meisten UniFi-Konsolen haben ein selbstsigniertes Zertifikat: \"SSL-Zertifikat prüfen\" ausschalten."
     },
     "abort": {
       "already_configured": "Dieser Host mit dieser Site ist bereits eingerichtet.",

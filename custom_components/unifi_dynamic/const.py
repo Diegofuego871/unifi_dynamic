@@ -10,7 +10,12 @@ CONF_VERIFY_SSL = "verify_ssl"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_PURGE_DAYS = "purge_days"
 
+# Gilt für bestehende Hubs ohne gespeichertes Feld: dort bleibt die Prüfung
+# aus, sonst bräche das Update ihre Verbindung (meist selbstsignierte
+# Zertifikate). Neue Einrichtungen beginnen seit 2.24.0 mit Prüfung, siehe
+# NEW_ENTRY_VERIFY_SSL.
 DEFAULT_VERIFY_SSL = False
+NEW_ENTRY_VERIFY_SSL = True
 DEFAULT_SCAN_INTERVAL = 30
 DEFAULT_PURGE_DAYS = 30
 

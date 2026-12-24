@@ -166,3 +166,34 @@ async def test_reconfigure_with_update_listener_without_warning(
     assert entry.unique_id == f"{HOST}/x7k2"
     reload.assert_called_once_with(entry.entry_id)
     assert "update listener" not in caplog.text
+
+
+async def test_new_setup_verifies_certificate_by_default(hass: HomeAssistant) -> None:
+    """SEC-01: Bei einer neuen Einrichtung ist die Zertifikatsprüfung an."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    schema = result["data_schema"].schema
+    key = next(k for k in schema if str(k) == "verify_ssl")
+    assert key.default() is True
+
+
+async def test_certificate_error_has_own_message(hass: HomeAssistant, aioclient_mock) -> None:
+    """SEC-01: Ein Zertifikatsfehler nennt die Ursache, nicht nur "nicht erreichbar"."""
+    from aiohttp import ClientSSLError
+    from aiohttp.client_reqrep import ConnectionKey
+
+    key = ConnectionKey(HOST, 443, True, True, None, None, None)
+    aioclient_mock.get(SITES_URL, exc=ClientSSLError(key, OSError("self-signed certificate")))
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, "verify_ssl": True}
+    )
+    assert result["errors"] == {"base": "ssl_error"}
+
+
+async def test_existing_entry_without_ssl_field_keeps_no_verification(hass: HomeAssistant) -> None:
+    """SEC-01: Bestehende Hubs ohne gespeichertes Feld prüfen weiterhin nicht."""
+    from custom_components.unifi_dynamic.coordinator import UnifiDynamicCoordinator
+
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=HOST, data={"host": HOST, "api_key": "K"})
+    entry.add_to_hass(hass)
+    assert UnifiDynamicCoordinator(hass, entry).verify_ssl is False

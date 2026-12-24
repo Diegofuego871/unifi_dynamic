@@ -50,6 +50,7 @@ from .const import (
     DEFAULT_SITE,
     DEFAULT_UPDATE_CHECK,
     DEFAULT_VERIFY_SSL,
+    NEW_ENTRY_VERIFY_SSL,
     DOMAIN,
     MESSAGE_FIELDS,
     NOTIFY_NONE,
@@ -250,7 +251,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_HOST): str,
                 vol.Required(CONF_API_KEY): str,
-                vol.Optional(CONF_VERIFY_SSL, default=DEFAULT_VERIFY_SSL): bool,
+                vol.Optional(CONF_VERIFY_SSL, default=NEW_ENTRY_VERIFY_SSL): bool,
                 vol.Optional(
                     CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
                 ): vol.All(vol.Coerce(int), vol.Range(*SCAN_INTERVAL_RANGE)),

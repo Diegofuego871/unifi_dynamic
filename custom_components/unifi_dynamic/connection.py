@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 
-from aiohttp import ClientError, ClientTimeout
+from aiohttp import ClientError, ClientSSLError, ClientTimeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -36,6 +36,7 @@ ERR_CANNOT_CONNECT = "cannot_connect"
 ERR_ALREADY_CONFIGURED = "already_configured"
 ERR_INVALID_HOST = "invalid_host"
 ERR_SITE_NOT_FOUND = "site_not_found"
+ERR_SSL = "ssl_error"
 
 
 class InvalidAuth(Exception):
@@ -44,6 +45,10 @@ class InvalidAuth(Exception):
 
 class CannotConnect(Exception):
     """Controller nicht erreichbar oder unerwartete Antwort."""
+
+
+class CertificateError(CannotConnect):
+    """TLS-Zertifikat des Controllers nicht prüfbar (meist selbstsigniert)."""
 
 
 def normalize_host(value: str) -> str:
@@ -100,6 +105,8 @@ async def async_test_connection(
                 payload = await resp.json(content_type=None)
             except ValueError:
                 payload = None
+    except ClientSSLError as err:
+        raise CertificateError(str(err) or type(err).__name__) from err
     except (asyncio.TimeoutError, ClientError, ValueError) as err:
         raise CannotConnect(str(err) or type(err).__name__) from err
     return parse_sites(payload)
@@ -113,6 +120,8 @@ async def async_check(
         sites = await async_test_connection(hass, host, api_key, verify_ssl)
     except InvalidAuth:
         return ERR_INVALID_AUTH, []
+    except CertificateError:
+        return ERR_SSL, []
     except CannotConnect:
         return ERR_CANNOT_CONNECT, []
     return None, sites
