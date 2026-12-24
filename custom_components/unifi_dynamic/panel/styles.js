@@ -1214,8 +1214,9 @@ export const PANEL_CSS = `
         .col-toggle:hover {
           background: var(--udc-hover);
         }
-        /* Schalter wie in der Geräteauswahl; bleibt eine echte Checkbox. */
-        .switch {
+        /* Schalter wie in der Geräteauswahl; bleibt eine echte Checkbox. Nur
+           input.switch: label.switch (Einstellungen) hat eigene Regeln. */
+        input.switch {
           -webkit-appearance: none;
           appearance: none;
           position: relative;
@@ -1228,7 +1229,7 @@ export const PANEL_CSS = `
           cursor: pointer;
           transition: background 0.15s;
         }
-        .switch::before {
+        input.switch::before {
           content: "";
           position: absolute;
           top: 2px;
@@ -1239,13 +1240,13 @@ export const PANEL_CSS = `
           background: #fff;
           transition: transform 0.15s;
         }
-        .switch:checked {
+        input.switch:checked {
           background: var(--udc-primary);
         }
-        .switch:checked::before {
+        input.switch:checked::before {
           transform: translateX(14px);
         }
-        .switch:focus-visible {
+        input.switch:focus-visible {
           outline: 2px solid var(--udc-primary);
           outline-offset: 2px;
         }
@@ -3056,13 +3057,18 @@ export const PANEL_CSS = `
           color: var(--udc-text2);
           pointer-events: none;
         }
-        .switch {
+        /* Schalter der Einstellungen: label mit Checkbox und span. Spur und
+           Radius wie bis 2.23 (damals über die Regel für input.switch). */
+        label.switch {
           position: relative;
           flex: 0 0 auto;
           width: 36px;
           height: 20px;
+          border-radius: 99px;
+          background: var(--udc-text3);
+          cursor: pointer;
         }
-        .switch input {
+        label.switch input {
           position: absolute;
           inset: 0;
           width: 100%;
@@ -3071,7 +3077,7 @@ export const PANEL_CSS = `
           opacity: 0;
           cursor: pointer;
         }
-        .switch span {
+        label.switch span {
           position: absolute;
           inset: 0;
           border-radius: 99px;
@@ -3079,7 +3085,7 @@ export const PANEL_CSS = `
           pointer-events: none;
           transition: background 0.15s;
         }
-        .switch span::after {
+        label.switch span::after {
           content: "";
           position: absolute;
           top: 2px;
@@ -3090,13 +3096,13 @@ export const PANEL_CSS = `
           background: #fff;
           transition: left 0.15s;
         }
-        .switch input:checked + span {
+        label.switch input:checked + span {
           background: var(--udc-primary);
         }
-        .switch input:checked + span::after {
+        label.switch input:checked + span::after {
           left: 18px;
         }
-        .switch input:focus-visible + span {
+        label.switch input:focus-visible + span {
           outline: 2px solid var(--udc-primary);
           outline-offset: 2px;
         }

@@ -222,6 +222,20 @@ for (const mobile of [false, true]) {
   check(`[OLD-23] Hinweis zum Neuladen erscheint`, await ev(`return [...r.querySelectorAll("dialog.settings .set-note:not(.ping-note)")].some((n) => n.textContent.length > 0) && !!r.querySelector("dialog.settings .ping-note")`));
   await ctx.close();
 }
+// OLD-11 (seit 2.24.0): die beiden Schalter-Arten haben getrennte Regeln.
+{
+  const { ctx, p, ev, click } = await setup(false, false);
+  await click(".gear-btn");
+  await p.waitForTimeout(300);
+  await click('[data-set="section"][data-id="push"]');
+  const lab = await ev(`const l=r.querySelector("dialog.settings label.switch"); const cs=getComputedStyle(l); return [getComputedStyle(l,"::before").content, cs.width, cs.borderRadius, cs.cursor]`);
+  check(`[OLD-11] label.switch: ohne zweiten Knopf, 36px, rund, Hand`, lab[0] === "none" && lab[1] === "36px" && lab[2] === "99px" && lab[3] === "pointer", JSON.stringify(lab));
+  await ev(`r.querySelector("dialog.settings").close(); r.querySelector(".cols-btn").click()`);
+  await p.waitForTimeout(300);
+  const inp = await ev(`const i=r.querySelector("input.switch"); return i ? getComputedStyle(i).width : null`);
+  check(`[OLD-11] input.switch: 34px wie gestaltet`, inp === "34px", String(inp));
+  await ctx.close();
+}
 await b.close();
 console.log(ok ? "ALL PASS" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
