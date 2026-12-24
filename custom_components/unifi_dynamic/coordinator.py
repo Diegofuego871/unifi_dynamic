@@ -140,6 +140,23 @@ def get_client_device(
     return dev_reg.async_get_device(identifiers={(DOMAIN, mac)})
 
 
+def device_entry_ids(device: dr.DeviceEntry) -> set[str]:
+    """
+    Config Entries eines Geräts, kompatibel mit alten und neuen Kernen.
+
+    Seit Home Assistant 2026.8 gehört ein Gerät genau einem Entry
+    (config_entry_id). DeviceEntry.config_entries ist seit 2026.10 veraltet
+    und fällt mit 2027.10 weg, in 2024.12 bis 2026.7 gibt es nur sie.
+    Zusammengesetzte Geräte aus der Zeit vor der Umstellung liefern ihre
+    Entries dort weiterhin ohne Warnung über config_entries.
+    """
+    if not hasattr(device, "config_entry_id"):
+        return set(device.config_entries)
+    if getattr(device, "is_composite_device", False):
+        return set(device.config_entries)
+    return {device.config_entry_id} if device.config_entry_id else set()
+
+
 def client_slug(data: dict[str, Any], mac: str) -> str:
     """
     Slug für entity_ids: <name>_<letzte 4 Hex der MAC>.
@@ -1550,9 +1567,10 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 dev_reg.async_remove_device(device.id)
             return 1
         entry_id = self.entry.entry_id
-        if entry_id not in device.config_entries:
+        entry_ids = device_entry_ids(device)
+        if entry_id not in entry_ids:
             return 0
-        if device.config_entries == {entry_id}:
+        if entry_ids == {entry_id}:
             if not dry_run:
                 dev_reg.async_remove_device(device.id)
             return 1

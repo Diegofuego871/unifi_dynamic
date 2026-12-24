@@ -99,6 +99,7 @@ from .coordinator import (
     PurgeResult,
     UnifiDynamicCoordinator,
     client_slug,
+    device_entry_ids,
     get_client_device,
     get_excluded_macs,
     preferred_client_name,
@@ -1295,7 +1296,7 @@ def _is_linkable(hass: HomeAssistant, device: dr.DeviceEntry) -> bool:
     if _is_own_device(device):
         return False
     domains = set()
-    for entry_id in device.config_entries:
+    for entry_id in device_entry_ids(device):
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is not None:
             domains.add(entry.domain)
@@ -1642,7 +1643,7 @@ def _mac_from_device(hass: HomeAssistant, device_id: str) -> tuple[str, str] | N
         return None
 
     entry_id = next(
-        (eid for eid in device.config_entries if eid in hass.data.get(DOMAIN, {})),
+        (eid for eid in device_entry_ids(device) if eid in hass.data.get(DOMAIN, {})),
         None,
     )
     if entry_id is None:
