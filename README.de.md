@@ -113,8 +113,8 @@ Clients"**.
 | Feld | Beschreibung |
 | --- | --- |
 | Host oder IP | Adresse des UniFi-Controllers, ohne `https://` |
-| API-Key | API-Schlüssel des UniFi-Controllers |
-| SSL-Zertifikat prüfen | Deaktivieren bei selbstsigniertem Zertifikat |
+| API-Key | API-Schlüssel des UniFi-Controllers (verdeckte Eingabe) |
+| SSL-Zertifikat prüfen | Seit 2.24.0 bei neuen Einrichtungen an. Die meisten UniFi-Konsolen haben ein selbstsigniertes Zertifikat, dann ausschalten. Lässt sich das Zertifikat nicht prüfen, sagt das Formular das. Früher eingerichtete Hubs behalten ihre Einstellung. |
 | Abfrageintervall | Wie oft die Clientliste abgefragt wird (Sekunden) |
 | Entfernen nach Tagen ohne Sichtung | 0 deaktiviert das automatische Entfernen |
 
@@ -130,8 +130,8 @@ zum Beispiel nach einem neuen API-Key oder wenn ein Controller mit gleicher
 oder neuer IP ersetzt wird:
 
 - **⋮ → Neu konfigurieren** an der Integration: Host, neuer API-Key (leer
-  lassen behält den bisherigen) und SSL-Prüfung; bei mehreren Sites danach
-  die Site.
+  lassen behält den bisherigen; ein neuer Host braucht den Key erneut) und
+  SSL-Prüfung; bei mehreren Sites danach die Site.
 - **Erneut authentifizieren**: Lehnt der Controller den Key ab (HTTP
   401/403), meldet Home Assistant das unter Einstellungen, dort wird nur der
   neue Key eingegeben.
@@ -173,7 +173,7 @@ Einstellungen lassen sich auch direkt im Panel über das Zahnrad bearbeiten
 | Tipp auf eine Gerätemeldung öffnet | „Geräteansicht im Panel" oder „Home-Assistant-Geräteseite" (für alle, die das Panel nicht nutzen) | Geräteansicht im Panel |
 | Auch melden, wenn nichts entfernt wurde | Push nach jedem täglichen Lauf, auch ohne Treffer | aus |
 | Neue Geräte melden | Push, sobald ein Client zum ersten Mal auftaucht | an |
-| Melden, wenn der Controller ausfällt | Push nach einer Stunde ohne erfolgreichen Poll, samt Entwarnung | an |
+| Melden, wenn der Controller ausfällt | Push, sobald die eingestellte Zahl an Abfragen in Folge fehlgeschlagen ist (siehe Abfrage), samt Entwarnung. Ein abgelehnter API-Key (HTTP 401/403) ist kein Ausfall: Home Assistant fordert dann zur Neuanmeldung auf. | an |
 | Inhalt: … | Sechs Schalter für Anzeigename, Verbindungsart, SSID, Access Point, IP und MAC | alle an ausser MAC |
 
 ### Anhaltende Benachrichtigung
@@ -194,7 +194,7 @@ Einstellungen lassen sich auch direkt im Panel über das Zahnrad bearbeiten
 
 | Option | Bedeutung | Vorgabe |
 | --- | --- | --- |
-| Antwortzeit messen | Schickt pro Runde drei Pings an jeden Client, der laut UniFi online ist und eine IP hat. Median, Schwankung (Jitter) und Paketverlust werden in einer eigenen Datei gehalten, nicht im Recorder: 24 Stunden in 5-Minuten-Blöcken, dazu 31 Tage in Stunden-Blöcken. In der Geräteansicht gilt der Schalter 24 Std./7 Tage/30 Tage auch für die Antwortzeit; Tabellenspalte und Entitäten zeigen die letzten 24 Stunden. Ein- und Ausschalten lädt die Integration kurz neu. | aus |
+| Antwortzeit messen | Schickt pro Runde drei Pings an jeden Client, der laut UniFi online ist und eine IP hat. Median, Schwankung (Jitter) und Paketverlust werden in einer eigenen Datei gehalten, nicht im Recorder: 24 Stunden in 5-Minuten-Blöcken, dazu 31 Tage in Stunden-Blöcken. In der Geräteansicht gilt der Schalter 24 Std./7 Tage/30 Tage auch für die Antwortzeit; Tabellenspalte und die Attribute der Entitäten zeigen die letzten 24 Stunden, der Zustand der Entitäten den letzten abgeschlossenen 5-Minuten-Block. Ein- und Ausschalten lädt die Integration kurz neu. | aus |
 | Intervall (Sekunden) | Abstand zwischen zwei Runden, 30–3600. | 60 |
 
 Hinweise:
@@ -219,8 +219,9 @@ Hinweise:
   `sensor.unifi_dynamic_<client>_packet_loss` (%), mit den 24-Stunden-Werten
   als Attribute – für Automationen, Dashboards und den Verlauf wie jede
   andere Messgrösse in Home Assistant. Der Wert ist der des letzten
-  abgeschlossenen 5-Minuten-Blocks und ändert sich höchstens alle 5 Minuten,
-  unabhängig vom Intervall. Ausschalten entfernt die Entitäten wieder.
+  abgeschlossenen 5-Minuten-Blocks; Zustand und Attribute werden höchstens
+  alle 5 Minuten geschrieben, unabhängig vom Intervall und von den Abfragen
+  des Controllers. Ausschalten entfernt die Entitäten wieder.
 - **Recorder:** Die Attribute (Jitter, 24-Stunden-Werte, IP) werden nicht im
   Recorder gespeichert; live sind sie weiterhin sichtbar, ihr Verlauf steht
   im Panel. Pro Client und Sensor entstehen höchstens 288 Einträge pro Tag
@@ -245,6 +246,9 @@ Löst den Aufräumlauf sofort aus, statt auf die eingestellte Uhrzeit zu warten.
 Die Aktion liefert eine strukturierte Antwort mit Anzahl entfernter Clients,
 Entitäten und Geräte sowie der Anzahl ausgenommener Clients.
 
+Seit 2.24.0 dürfen sie nur Administratoren aufrufen (wie das Panel);
+Automationen und Skripte ohne Benutzer laufen weiter.
+
 ## Aktion `unifi_dynamic.remove_client`
 
 Entfernt einzelne Clients sofort, unabhängig von der Schwelle und von der
@@ -263,6 +267,10 @@ kommen mit `removed: false` zurück, statt den Aufruf scheitern zu lassen. Ein
 noch aktiver Client taucht beim nächsten Abgleich wieder auf und wird erneut
 als neu gemeldet - aus Sicht des Caches ist er das auch. Eine Bestätigungs-Push
 gibt es nicht, die Antwort ist die Rückmeldung.
+
+Seit 2.24.0 dürfen sie nur Administratoren aufrufen, wie `purge_now`; auch
+die Knöpfe "Nie entfernen" und "Jetzt entfernen" einer Push wirken nur für
+Administratoren. Automationen und Skripte ohne Benutzer laufen weiter.
 
 ## Panel
 
@@ -370,10 +378,11 @@ Host und Status als Zusammenfassung) Host/IP, Site, SSL-Prüfung, ob ein
 API-Key hinterlegt ist, und den Status („Verbunden", „API-Key ungültig",
 „Nicht erreichbar"). Der Key selbst wird nie angezeigt, auch nicht
 teilweise. „Verbindung ändern…" öffnet einen kleinen Dialog für Host, neuen
-API-Key (leer lassen behält den bisherigen) und SSL-Prüfung. Vor dem
-Speichern wird die Verbindung getestet; schlägt der Test fehl, bleibt alles
-unverändert und der Dialog nennt den Grund („API-Key ungültig", „Host nicht
-erreichbar"). Ein Host, den bereits ein anderer Hub verwendet, wird
+API-Key (leer lassen behält den bisherigen; ein neuer Host braucht den Key
+erneut) und SSL-Prüfung. Vor dem Speichern wird die Verbindung getestet;
+schlägt der Test fehl, bleibt alles unverändert und der Dialog nennt den
+Grund („API-Key ungültig", „Host nicht erreichbar", „Zertifikat konnte nicht
+geprüft werden"). Ein Host, den bereits ein anderer Hub verwendet, wird
 abgelehnt. Nach dem Speichern lädt die Integration neu; der Hub bleibt
 derselbe, Geräte, Entitäten, Verknüpfungen, Schutzliste, Verlauf und
 Einstellungen bleiben erhalten. Lehnt der Controller den Key ab, erscheint
@@ -641,14 +650,17 @@ Farben des aktiven Designs, passt sich also hellem und dunklem Modus an.
 Die Tabelle selbst ist ein eigenständiges Web Component ohne externe
 Bibliothek und ohne Build-Schritt — der Marketplace (vor Home Assistant
 2026.11 HACS) installiert diese Integration als reine Dateikopie, es gibt also nichts zu bündeln. Sie spricht mit dem
-Backend über sechs WebSocket-Befehle (`unifi_dynamic/list_clients`,
-`unifi_dynamic/remove_client`, `unifi_dynamic/exclude_client`,
-`unifi_dynamic/unexclude_client`, dazu `unifi_dynamic/list_devices` und
-`unifi_dynamic/link_device` für die Verknüpfungen), die ersten vier dünne Wrapper um dieselbe
-Coordinator-Logik, die Meldungsaktionen und die Aktion `remove_client` schon
-nutzen — für das Panel existiert keine eigene Entfernen- oder
-Ausnahmeliste-Logik. Alle sechs Befehle verlangen Administratorrechte,
-passend zur `require_admin`-Einstellung des Panels selbst.
+Backend über 15 WebSocket-Befehle unter `unifi_dynamic/`: die Tabelle
+(`list_clients`, `list_hubs`), Entfernen und Schützen (`remove_client`,
+`exclude_client`, `unexclude_client`), Verknüpfungen (`list_devices`,
+`link_device`), Verläufe (`availability`, `ping_history`,
+`signal_history`), Einstellungen (`get_options`, `set_options`,
+`set_panel`, `version`) und die Verbindung (`set_connection`). Entfernen
+und Schützen sind dünne Wrapper um dieselbe Coordinator-Logik, die
+Meldungsaktionen und die Aktion `remove_client` schon nutzen — für das
+Panel existiert keine eigene Entfernen- oder Ausnahmeliste-Logik. Alle
+Befehle verlangen Administratorrechte, passend zur
+`require_admin`-Einstellung des Panels selbst.
 
 Panel-Texte sind wie die Meldungen zweisprachig, die Sprachquelle
 unterscheidet sich aber bewusst: Das Panel liest `hass.language`, die
@@ -691,6 +703,9 @@ also höchstens diese Zeitspanne.
 War Home Assistant länger als eine Stunde ohne erfolgreichen Poll, wird die
 Ausfallzeit allen Zeitstempeln gutgeschrieben. Sonst würde ein Neustart nach
 längerem Stillstand sämtliche Clients auf einmal als überfällig einstufen.
+Seit 2.24.0 gilt das auch, wenn der Controller bei laufendem Home Assistant
+länger als eine Stunde nicht erreichbar war (oder den API-Key abgelehnt
+hat): Der erste erfolgreiche Poll schreibt die Lücke gut.
 
 Der Purge misst das Alter gegen den letzten erfolgreichen Poll, nicht gegen die
 Wanduhr, und setzt ganz aus, wenn dieser länger als eine Stunde zurückliegt.

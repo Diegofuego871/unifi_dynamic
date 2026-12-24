@@ -108,8 +108,8 @@ HACS this is the three-dot menu (top right) → **Custom repositories**.
 | Field | Description |
 | --- | --- |
 | Host or IP | Address of the UniFi controller, without `https://` |
-| API key | API key of the UniFi controller |
-| Verify SSL certificate | Disable for a self-signed certificate |
+| API key | API key of the UniFi controller (entered masked) |
+| Verify SSL certificate | On for new setups since 2.24.0. Most UniFi consoles use a self-signed certificate; turn it off then. If the certificate cannot be verified, the form says so. Hubs set up earlier keep their setting. |
 | Polling interval | How often the client list is fetched (seconds) |
 | Remove after days without a sighting | 0 disables automatic removal |
 
@@ -125,8 +125,8 @@ hub, for example after issuing a new API key or when a controller is
 replaced under the same or a new IP:
 
 - **⋮ → Reconfigure** on the integration: host, new API key (leave empty to
-  keep the stored one) and SSL verification; with several sites, the site
-  afterwards.
+  keep the stored one; a new host needs the key again) and SSL
+  verification; with several sites, the site afterwards.
 - **Re-authenticate**: if the controller rejects the key (HTTP 401/403),
   Home Assistant reports it under Settings, where only the new key is
   entered.
@@ -167,7 +167,7 @@ also be edited right in the panel with the gear button (see
 | Tapping a device notification opens | "Device view in the panel" or "Home Assistant device page" (for anyone not using the panel) | device view in the panel |
 | Also report when nothing was removed | Push after every daily run, even with no hits | off |
 | Report new devices | Push as soon as a client appears for the first time | on |
-| Report when the controller goes down | Push after an hour without a successful poll, plus an all-clear | on |
+| Report when the controller goes down | Push once the set number of polls in a row has failed (see Polling), plus an all-clear. A rejected API key (HTTP 401/403) is not an outage: Home Assistant asks to re-authenticate instead. | on |
 | Content: … | Six switches for display name, connection type, SSID, access point, IP and MAC | all on except MAC |
 
 ### Persistent notification
@@ -188,7 +188,7 @@ also be edited right in the panel with the gear button (see
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| Measure response time | Sends three pings per round to every client that UniFi reports online and that has an IP. Median, jitter and packet loss are kept in a separate file, not in the recorder: 24 hours in 5-minute blocks plus 31 days in hourly blocks. In the device view the 24 h / 7 days / 30 days switch also applies to the response time; the table column and the entities show the last 24 hours. Switching it on or off briefly reloads the integration. | off |
+| Measure response time | Sends three pings per round to every client that UniFi reports online and that has an IP. Median, jitter and packet loss are kept in a separate file, not in the recorder: 24 hours in 5-minute blocks plus 31 days in hourly blocks. In the device view the 24 h / 7 days / 30 days switch also applies to the response time; the table column and the attributes of the entities show the last 24 hours, the state of the entities the last completed 5-minute block. Switching it on or off briefly reloads the integration. | off |
 | Interval (seconds) | Time between two rounds, 30–3600. | 60 |
 
 Notes:
@@ -213,8 +213,8 @@ Notes:
   `sensor.unifi_dynamic_<client>_packet_loss` (%), with the 24-hour values
   as attributes – for automations, dashboards and history like any other
   measurement in Home Assistant. The value is that of the last completed
-  5-minute block and changes at most every 5 minutes, regardless of the
-  interval. Switching it off removes the entities.
+  5-minute block; state and attributes are written at most every 5 minutes,
+  regardless of the interval and of the controller polls. Switching it off removes the entities.
 - **Recorder:** the attributes (jitter, 24-hour values, IP) are not stored
   in the recorder; they stay visible live and their history is in the
   panel. Each client and sensor produces at most 288 entries per day (about
@@ -240,6 +240,9 @@ time.
 The action returns a structured response with the number of removed clients,
 entities and devices, plus the number of excluded clients.
 
+Since 2.24.0 only administrators may call it (like the panel); automations
+and scripts without a user keep working.
+
 ## Action `unifi_dynamic.remove_client`
 
 Removes individual clients immediately, regardless of the threshold and of the
@@ -258,6 +261,10 @@ next poll recreates it with fresh entity ids. Unknown addresses come back with
 reappears on the next poll and is reported as new again, because from the
 cache's point of view it is. No confirmation push is sent; the response is the
 feedback.
+
+Since 2.24.0 only administrators may call it, like `purge_now`; the buttons
+"Never remove" and "Remove now" in a push likewise only work for
+administrators. Automations and scripts without a user keep working.
 
 ## Panel
 
@@ -358,9 +365,10 @@ host and status as summary) shows host/IP, site, SSL verification, whether
 an API key is stored, and the status ("Connected", "API key invalid", "Not
 reachable"). The key itself is never shown, not even partially. "Change
 connection…" opens a small dialog for host, new API key (leave empty to keep
-the stored one) and SSL verification. The connection is tested before
-saving; if the test fails, nothing changes and the dialog names the reason
-("API key invalid", "Host not reachable"). A host already used by another
+the stored one; a new host needs the key again) and SSL verification. The
+connection is tested before saving; if the test fails, nothing changes and
+the dialog names the reason ("API key invalid", "Host not reachable",
+"Certificate could not be verified"). A host already used by another
 hub is refused. After saving, the integration reloads; the hub stays the
 same, and devices, entities, links, protection list, history and settings
 are kept. If the controller rejects the key, a notice with a "Renew API key"
@@ -611,14 +619,16 @@ or token), and takes over the active theme's colors so it matches light and
 dark mode. The table itself is a self-contained Web Component with no
 external library and no build step — the Marketplace (HACS before Home
 Assistant 2026.11) installs this integration as a plain file copy, so there is nothing to bundle. It talks to the backend
-through six WebSocket commands (`unifi_dynamic/list_clients`,
-`unifi_dynamic/remove_client`, `unifi_dynamic/exclude_client`,
-`unifi_dynamic/unexclude_client`, plus `unifi_dynamic/list_devices` and
-`unifi_dynamic/link_device` for the device links), the first four thin wrappers around the same
-coordinator logic the notification actions and the `remove_client` action
-already use — no separate removal or exclusion logic exists for the panel.
-All six commands require administrator rights, matching the panel's own
-`require_admin` setting.
+through 15 WebSocket commands under `unifi_dynamic/`: the table
+(`list_clients`, `list_hubs`), removing and protecting (`remove_client`,
+`exclude_client`, `unexclude_client`), device links (`list_devices`,
+`link_device`), history (`availability`, `ping_history`,
+`signal_history`), settings (`get_options`, `set_options`, `set_panel`,
+`version`) and the connection (`set_connection`). Removing and protecting
+are thin wrappers around the same coordinator logic the notification
+actions and the `remove_client` action already use — no separate removal or
+exclusion logic exists for the panel. All commands require administrator
+rights, matching the panel's own `require_admin` setting.
 
 Panel text is bilingual like the notifications, but the language source
 differs on purpose: the panel reads `hass.language`, the signed-in user's
@@ -657,7 +667,10 @@ span.
 
 If Home Assistant went more than an hour without a successful poll, the
 downtime is credited to every timestamp. Otherwise a restart after a longer
-standstill would classify all clients as overdue at once.
+standstill would classify all clients as overdue at once. Since 2.24.0 the
+same applies when the controller was unreachable (or rejected the API key)
+for more than an hour while Home Assistant kept running: the first
+successful poll credits the gap.
 
 The purge measures ages against the last successful poll, not against the wall
 clock, and is skipped entirely when that poll is more than an hour old. A
