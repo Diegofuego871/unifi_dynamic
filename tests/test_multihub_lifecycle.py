@@ -178,3 +178,24 @@ async def test_controller_outage_is_credited_to_purge_age(
     # Die 20 Tage ohne Kontakt zum Controller sind gutgeschrieben, das
     # Alter des Clients beträgt nur die Zeit seit dem letzten Erfolg.
     assert seen_after - seen_before > 19 * 86400
+
+
+async def test_long_scan_interval_without_failure_ages_normally(
+    hass, aioclient_mock, freezer
+):
+    """LOG-05: Ohne Fehlversuch gibt es keine Gutschrift, auch bei 3600 s."""
+    host = "10.0.0.1"
+    _mock(aioclient_mock, host, [CLIENT])
+    entry = await _setup(hass, host, scan_interval=3600)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    seen_before = coordinator._client_cache[MAC]["_seen_at"]
+
+    aioclient_mock.clear_requests()
+    _mock(aioclient_mock, host, [])
+    aioclient_mock.get(GITHUB_LATEST, json={"tag_name": "v0.0.1"})
+    for _ in range(3):
+        freezer.tick(timedelta(seconds=3630))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+
+    assert coordinator._client_cache[MAC]["_seen_at"] == seen_before

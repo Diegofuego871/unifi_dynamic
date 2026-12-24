@@ -1134,7 +1134,11 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # die Lücke wie bei einem HA-Stillstand gutschreiben, bevor gemerged
         # wird. Sonst zählte die ganze Ausfallzeit zum Purge-Alter der Clients,
         # die gerade nicht im Netz sind, und der nächste Purge entfernte sie.
-        self._credit_downtime()
+        # Nur nach Fehlversuchen: bei einem Abfrageintervall nahe der Grenze
+        # (bis 3600 s) läge sonst schon die normale Pause darüber, und kein
+        # Client würde je altern.
+        if self._failures:
+            self._credit_downtime()
 
         self._log_name_changes(fresh)
 
