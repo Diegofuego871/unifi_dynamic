@@ -61,6 +61,11 @@ function pickLang(hass) {
   return lang === "de" || lang.startsWith("de-") ? "de" : "en";
 }
 
+// Gebietsschema für Zahlen und Zeiten (Schweizer Schreibweise für Deutsch).
+function localeTag(hass) {
+  return pickLang(hass) === "de" ? "de-CH" : "en-US";
+}
+
 const POLL_INTERVAL_MS = 10000;
 
 // Ein Klick kurz nach einer Scrollbewegung zählt nicht als Tipp auf die
@@ -2358,7 +2363,7 @@ class UnifiDynamicPanel extends HTMLElement {
   }
 
   _fmtNum(v) {
-    const lang = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const lang = localeTag(this._hass);
     return Number(v).toLocaleString(lang, { maximumFractionDigits: v < 10 ? 1 : 0 });
   }
 
@@ -2464,7 +2469,7 @@ class UnifiDynamicPanel extends HTMLElement {
   }
 
   _fmtPct(v) {
-    const lang = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const lang = localeTag(this._hass);
     return Number(v).toLocaleString(lang, { minimumFractionDigits: v >= 100 ? 0 : 1, maximumFractionDigits: 1 });
   }
 
@@ -2577,7 +2582,7 @@ class UnifiDynamicPanel extends HTMLElement {
     const span = data.span || 86400;
     const start = end - span;
     const n = Math.round(span / size);
-    const lang = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const lang = localeTag(this._hass);
     const tz = this._timeZone();
     const names = new Map(((data.summary && data.summary.aps) || []).map((a) => [a.ap_mac, a.name]));
     const bars = (data.buckets || [])
@@ -2774,7 +2779,7 @@ class UnifiDynamicPanel extends HTMLElement {
     // Skala am 95. Perzentil, damit ein Ausreisser nicht alles plattdrückt.
     const p95 = medians.length ? medians[Math.min(medians.length - 1, Math.floor(medians.length * 0.95))] : 1;
     const scale = Math.max(5, Math.ceil(p95 * 1.2));
-    const lang = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const lang = localeTag(this._hass);
     const tz = this._timeZone();
     const bars = buckets
       .map((b) => {
@@ -3026,7 +3031,7 @@ class UnifiDynamicPanel extends HTMLElement {
 
   // Uhrzeit, bei längeren Zeiträumen mit Wochentag und Datum.
   _formatAvailTime(ms, withDate) {
-    const locale = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const locale = localeTag(this._hass);
     const opts = withDate
       ? { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }
       : { hour: "2-digit", minute: "2-digit" };
@@ -3070,7 +3075,7 @@ class UnifiDynamicPanel extends HTMLElement {
   // Beschriftete Markierungen auf ganzen Stunden bzw. Mitternacht. "minor"
   // blendet das schmale Layout aus, damit sich nichts überlappt.
   _availTicks(start, end, range) {
-    const locale = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const locale = localeTag(this._hass);
     const ticks = [];
     const d = new Date(start);
     const span = end - start;
@@ -3163,7 +3168,7 @@ class UnifiDynamicPanel extends HTMLElement {
     const pct = (on / (on + off)) * 100;
     // Nie 100 % anzeigen, wenn es einen Unterbruch gab (Rundung).
     const pctText = (outages.length && pct > 99.9 ? 99.9 : pct).toLocaleString(
-      pickLang(this._hass) === "de" ? "de-CH" : "en-US",
+      localeTag(this._hass),
       { minimumFractionDigits: 1, maximumFractionDigits: 1 }
     );
     const facts = [];
@@ -3748,7 +3753,7 @@ class UnifiDynamicPanel extends HTMLElement {
     ];
     try {
       const rtf = new Intl.RelativeTimeFormat(
-        pickLang(this._hass) === "de" ? "de-CH" : "en-US",
+        localeTag(this._hass),
         { numeric: "auto", style: short ? "short" : "long" }
       );
       for (const [unit, secs] of units) {
@@ -4111,7 +4116,7 @@ class UnifiDynamicPanel extends HTMLElement {
     if (!seenAt) return this._t("seenNever");
     try {
       return new Date(seenAt * 1000).toLocaleString(
-        pickLang(this._hass) === "de" ? "de-CH" : "en-US",
+        localeTag(this._hass),
         { timeZone: this._timeZone() }
       );
     } catch {
@@ -5222,7 +5227,7 @@ class UnifiDynamicPanel extends HTMLElement {
 
     const rows = this._filteredClients();
     const time = this._lastFetchAt
-      ? this._lastFetchAt.toLocaleTimeString(pickLang(this._hass) === "de" ? "de-CH" : "en-US", { timeZone: this._timeZone() })
+      ? this._lastFetchAt.toLocaleTimeString(localeTag(this._hass), { timeZone: this._timeZone() })
       : "–";
     foot.textContent = t("footer")(rows.length, this._clients.length, time);
 

@@ -190,12 +190,21 @@ def _extract_clients(payload: Any) -> dict[str, dict[str, Any]]:
     return out
 
 
+def normalize_mac_list(raw: Any) -> list[str]:
+    """
+    Ausnahmeliste vereinheitlichen: Einträge getrimmt und klein, leere
+    weg, Reihenfolge bleibt. Gemeinsame Stelle für Options-Flow, Panel,
+    Meldungsaktionen und Purge.
+    """
+    return [str(item).strip().lower() for item in (raw or []) if str(item).strip()]
+
+
 def get_excluded_macs(entry: ConfigEntry) -> set[str]:
     """MACs, die vom automatischen Entfernen ausgenommen sind."""
     raw = entry.options.get(CONF_PURGE_EXCLUDE, entry.data.get(CONF_PURGE_EXCLUDE, []))
     if not isinstance(raw, (list, tuple, set)):
         return set()
-    return {str(mac).strip().lower() for mac in raw if str(mac).strip()}
+    return set(normalize_mac_list(raw))
 
 
 def _get_int_option(entry: ConfigEntry, key: str, default: int) -> int:

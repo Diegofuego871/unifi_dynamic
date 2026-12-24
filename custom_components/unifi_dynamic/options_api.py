@@ -79,7 +79,8 @@ _TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$")
 _MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 
 
-def _int_or(value: Any, default: int) -> int:
+def int_or(value: Any, default: int) -> int:
+    """Ganzzahl oder der Standardwert (auch für None und Unlesbares)."""
     try:
         return int(default if value is None else value)
     except (TypeError, ValueError):
@@ -142,6 +143,8 @@ PANEL_SCHEMA = vol.Schema(
 
 def current_values(entry: ConfigEntry) -> dict[str, Any]:
     """Alle Einstellungen mit wirksamem Wert (Options, sonst Setup-Daten, sonst Standard)."""
+    from .coordinator import normalize_mac_list  # noqa: PLC0415 - wie protected_clients
+
     options = entry.options
     data = entry.data
 
@@ -150,22 +153,18 @@ def current_values(entry: ConfigEntry) -> dict[str, Any]:
 
     click = options.get(CONF_NOTIFY_CLICK_TARGET)
     values: dict[str, Any] = {
-        CONF_SCAN_INTERVAL: _int_or(pick(CONF_SCAN_INTERVAL, None), DEFAULT_SCAN_INTERVAL),
-        CONF_OFFLINE_AFTER_FAILURES: _int_or(
+        CONF_SCAN_INTERVAL: int_or(pick(CONF_SCAN_INTERVAL, None), DEFAULT_SCAN_INTERVAL),
+        CONF_OFFLINE_AFTER_FAILURES: int_or(
             pick(CONF_OFFLINE_AFTER_FAILURES, None), DEFAULT_OFFLINE_AFTER_FAILURES
         ),
-        CONF_PURGE_DAYS: _int_or(pick(CONF_PURGE_DAYS, None), DEFAULT_PURGE_DAYS),
+        CONF_PURGE_DAYS: int_or(pick(CONF_PURGE_DAYS, None), DEFAULT_PURGE_DAYS),
         CONF_PURGE_TIME: str(pick(CONF_PURGE_TIME, DEFAULT_PURGE_TIME) or DEFAULT_PURGE_TIME),
-        CONF_PURGE_EXCLUDE: [
-            str(mac).strip().lower()
-            for mac in (options.get(CONF_PURGE_EXCLUDE) or [])
-            if str(mac).strip()
-        ],
+        CONF_PURGE_EXCLUDE: normalize_mac_list(options.get(CONF_PURGE_EXCLUDE)),
         CONF_NOTIFY_SERVICE: str(
             options.get(CONF_NOTIFY_SERVICE, DEFAULT_NOTIFY_SERVICE) or NOTIFY_NONE
         ),
         CONF_NOTIFY_CLICK_TARGET: click if click in CLICK_TARGETS else DEFAULT_NOTIFY_CLICK_TARGET,
-        CONF_PING_INTERVAL: _int_or(options.get(CONF_PING_INTERVAL), DEFAULT_PING_INTERVAL),
+        CONF_PING_INTERVAL: int_or(options.get(CONF_PING_INTERVAL), DEFAULT_PING_INTERVAL),
     }
     for key, default in BOOL_OPTIONS:
         values[key] = bool(options.get(key, default))

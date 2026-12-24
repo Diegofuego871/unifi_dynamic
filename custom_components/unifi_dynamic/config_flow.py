@@ -56,12 +56,13 @@ from .const import (
     NOTIFY_NONE,
 )
 from . import connection, msg, update_check
-from .coordinator import preferred_client_name
+from .coordinator import normalize_mac_list, preferred_client_name
 from .options_api import (
     OFFLINE_AFTER_RANGE,
     PING_INTERVAL_RANGE,
     PURGE_DAYS_RANGE,
     SCAN_INTERVAL_RANGE,
+    int_or as _int_or,
 )
 
 # Options-Keys aus früheren Versionen, die beim Speichern verworfen werden.
@@ -164,15 +165,6 @@ def _notify_options(hass: HomeAssistant) -> list[selector.SelectOptionDict]:
             )
 
     return options
-
-
-def _int_or(value: Any, default: int) -> int:
-    try:
-        if value is None:
-            return int(default)
-        return int(value)
-    except (TypeError, ValueError):
-        return int(default)
 
 
 def _site_schema(sites: list[dict[str, str]], default: str | None) -> vol.Schema:
@@ -492,11 +484,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             # Bestehende Options erhalten, statt sie komplett zu ersetzen.
             data = {**self.config_entry.options, **submitted}
             # Mehrfachauswahl: leere Auswahl muss die alte überschreiben.
-            data[CONF_PURGE_EXCLUDE] = [
-                str(mac).strip().lower()
-                for mac in submitted.get(CONF_PURGE_EXCLUDE, []) or []
-                if str(mac).strip()
-            ]
+            data[CONF_PURGE_EXCLUDE] = normalize_mac_list(
+                submitted.get(CONF_PURGE_EXCLUDE, [])
+            )
             for key in OBSOLETE_OPTIONS:
                 data.pop(key, None)
             return self.async_create_entry(title="", data=data)
@@ -531,11 +521,7 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
             current.get(CONF_PURGE_TIME, data.get(CONF_PURGE_TIME, DEFAULT_PURGE_TIME))
             or DEFAULT_PURGE_TIME
         )
-        excluded_default = [
-            str(mac).strip().lower()
-            for mac in (current.get(CONF_PURGE_EXCLUDE) or [])
-            if str(mac).strip()
-        ]
+        excluded_default = normalize_mac_list(current.get(CONF_PURGE_EXCLUDE))
         client_options = _client_options(
             self.hass, self.config_entry.entry_id, excluded_default
         )

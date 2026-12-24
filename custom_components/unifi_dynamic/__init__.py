@@ -116,6 +116,7 @@ from .coordinator import (
     device_entry_ids,
     get_client_device,
     get_excluded_macs,
+    normalize_mac_list,
     preferred_client_name,
 )
 from .notification import (
@@ -545,11 +546,7 @@ def _exclude_mac(hass: HomeAssistant, entry: ConfigEntry, mac: str) -> bool:
     So bleibt der Eintrag dort sichtbar und lässt sich auch wieder entfernen.
     Gibt False zurück, wenn die MAC schon drinstand.
     """
-    current = [
-        str(item).strip().lower()
-        for item in (entry.options.get(CONF_PURGE_EXCLUDE) or [])
-        if str(item).strip()
-    ]
+    current = normalize_mac_list(entry.options.get(CONF_PURGE_EXCLUDE))
 
     if mac in current:
         return False
@@ -569,11 +566,7 @@ def _unexclude_mac(hass: HomeAssistant, entry: ConfigEntry, mac: str) -> bool:
     Gegenstück zu _exclude_mac, dieselbe Liste. Gibt False zurück, wenn die
     MAC gar nicht drinstand.
     """
-    current = [
-        str(item).strip().lower()
-        for item in (entry.options.get(CONF_PURGE_EXCLUDE) or [])
-        if str(item).strip()
-    ]
+    current = normalize_mac_list(entry.options.get(CONF_PURGE_EXCLUDE))
 
     if mac not in current:
         return False
@@ -1259,7 +1252,7 @@ def _ws_signal_history(
         {
             "range": span,
             "span": PING_RANGES[span],
-            "bucket": 300 if span == "24h" else 3600,
+            "bucket": ping_mod.PING_BUCKET_SECONDS if span == "24h" else PING_HOUR_SECONDS,
             "buckets": coordinator.signal.history(mac, span),
             "summary": summary,
             "now": time.time(),
