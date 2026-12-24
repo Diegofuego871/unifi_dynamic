@@ -150,8 +150,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # werden und eine spätere Störungsmeldung auslösen können.
     _register_contact_handler(hass, entry, coordinator)
 
-    await coordinator.async_load_cache()
-    await coordinator.async_config_entry_first_refresh()
+    try:
+        await coordinator.async_load_cache()
+        await coordinator.async_config_entry_first_refresh()
+    except BaseException:
+        # Scheitert das Setup hier (etwa ConfigEntryNotReady), ruft Home
+        # Assistant async_unload_entry nicht auf. Ohne Aufräumen bliebe der
+        # Coordinator in hass.data, und Panel, WebSocket-Befehle und Dienste
+        # arbeiteten mit einem nicht geladenen Hub weiter.
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        raise
     coordinator.ping = ping_mod.PingMonitor(hass, coordinator)
 
     # Migration vor dem Plattform-Setup, damit HA direkt die neuen IDs nutzt.

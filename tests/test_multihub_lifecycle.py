@@ -5,6 +5,9 @@ Mehrere Hubs, fehlgeschlagenes Setup und Reload während eines Ausfalls
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -84,3 +87,22 @@ async def test_remove_single_hub_still_removes_device(hass, aioclient_mock):
 
     assert dev_reg.async_get(client_devices[0].id) is None
     assert _client_entities(hass, a.entry_id) == []
+
+
+async def test_failed_setup_does_not_leave_coordinator(hass, aioclient_mock):
+    """LOG-02: Ein fehlgeschlagenes Setup hinterlässt keinen Geister-Hub."""
+    _mock(aioclient_mock, "10.0.0.1", [CLIENT])
+    from custom_components.unifi_dynamic import coordinator as c
+
+    with patch.object(
+        c.UnifiDynamicCoordinator,
+        "_async_update_data",
+        side_effect=RuntimeError("boom"),
+    ):
+        entry = await _setup(hass, "10.0.0.1")
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.entry_id not in hass.data.get(DOMAIN, {})
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.entry_id not in hass.data.get(DOMAIN, {})
