@@ -337,6 +337,9 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Controller lehnt den API-Key ab (HTTP 401/403): Panel zeigt das an,
         # HA startet einmalig "Erneut authentifizieren".
         self._auth_failed = False
+        # Eine Warnung pro Störung: weitere Fehlversuche bis zum nächsten
+        # Erfolg nur im Debug-Log (bei 30 s Intervall sonst 2880 pro Tag).
+        self._poll_problem_logged = False
         self._avail_pruned_at = 0.0
         # Die Bereinigung der Scheinunterbrüche (_drop_phantom_outages) gilt
         # nur für Daten aus 2.7.0 bis 2.11.2 und läuft genau einmal. Ohne
@@ -817,6 +820,14 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         """True, solange der Controller den API-Key ablehnt."""
         return self._auth_failed
 
+    def _log_poll_problem(self, msg: str, *args: Any) -> None:
+        """Erster Fehlversuch einer Störung als Warnung, weitere als Debug."""
+        if self._poll_problem_logged:
+            _LOGGER.debug(msg, *args)
+            return
+        self._poll_problem_logged = True
+        _LOGGER.warning(msg, *args)
+
     def _register_failure(self, reason: str) -> None:
         """
         Zählt eine fehlgeschlagene Abfrage und meldet beim Erreichen der
@@ -1099,33 +1110,39 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             ) as resp:
                 if resp.status >= 400:
                     text = await resp.text()
-                    _LOGGER.warning(
+                    self._log_poll_problem(
                         "UniFi API HTTP %s, verwende bestehenden Cache weiter: %s",
                         resp.status,
                         text[:200],
                     )
-                    if resp.status in (401, 403) and not self._auth_failed:
-                        self._auth_failed = True
-                        self.entry.async_start_reauth(self.hass)
+                    if resp.status in (401, 403):
+                        # Der Controller antwortet, lehnt aber den Key ab: das
+                        # ist kein Ausfall. Home Assistant zeigt die
+                        # Neuanmeldung an; eine Meldung "nicht erreichbar"
+                        # und Lücken im Controller-Protokoll wären falsch.
+                        if not self._auth_failed:
+                            self._auth_failed = True
+                            self.entry.async_start_reauth(self.hass)
+                        return dict(self._client_cache)
                     self._register_failure(f"HTTP {resp.status}")
                     return dict(self._client_cache)
 
                 payload = await resp.json(content_type=None)
 
         except asyncio.TimeoutError:
-            _LOGGER.warning("UniFi API Timeout, verwende bestehenden Cache weiter")
+            self._log_poll_problem("UniFi API Timeout, verwende bestehenden Cache weiter")
             self._register_failure("Timeout")
             return dict(self._client_cache)
 
         except ClientError as err:
-            _LOGGER.warning(
+            self._log_poll_problem(
                 "UniFi API Netzwerkfehler, verwende bestehenden Cache weiter: %s", err
             )
             self._register_failure("Netzwerkfehler")
             return dict(self._client_cache)
 
         except ValueError as err:
-            _LOGGER.warning(
+            self._log_poll_problem(
                 "UniFi API lieferte kein gültiges JSON, verwende bestehenden Cache "
                 "weiter: %s",
                 err,
@@ -1151,7 +1168,7 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Nur nach Fehlversuchen: bei einem Abfrageintervall nahe der Grenze
         # (bis 3600 s) läge sonst schon die normale Pause darüber, und kein
         # Client würde je altern.
-        if self._failures:
+        if self._failures or self._auth_failed:
             self._credit_downtime()
 
         self._log_name_changes(fresh)
@@ -1179,6 +1196,7 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
         self._anchor = now
         self._auth_failed = False
+        self._poll_problem_logged = False
 
         # Erst nach dem Merge: Die Entwarnung soll nicht rausgehen, bevor die
         # frischen Daten im Cache stehen. Setzt den Fehlerzähler zurück.
