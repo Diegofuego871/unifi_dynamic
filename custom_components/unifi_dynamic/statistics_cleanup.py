@@ -38,7 +38,7 @@ def _recorder(hass: HomeAssistant):
     if "recorder" not in hass.config.components:
         return None
     try:
-        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415 - Recorder ist optional
 
         return get_instance(hass)
     except Exception:  # noqa: BLE001 (Recorder nicht bereit)
@@ -56,7 +56,7 @@ def async_clear_statistics(hass: HomeAssistant, entity_ids: Iterable[str]) -> in
         return 0
     try:
         recorder.async_clear_statistics(ids)
-    except Exception:  # noqa: BLE001 (nicht kritisch)
+    except Exception:  # nicht kritisch
         _LOGGER.debug("Statistiken konnten nicht gelöscht werden", exc_info=True)
         return 0
     _LOGGER.debug("Langzeitstatistiken gelöscht: %s", ", ".join(ids))
@@ -88,10 +88,10 @@ async def async_clear_orphaned(hass: HomeAssistant) -> int:
     if recorder is None:
         return 0
     try:
-        from homeassistant.components.recorder.statistics import list_statistic_ids
+        from homeassistant.components.recorder.statistics import list_statistic_ids  # noqa: PLC0415 - Recorder ist optional
 
         stats = await recorder.async_add_executor_job(list_statistic_ids, hass)
-    except Exception:  # noqa: BLE001 (nicht kritisch)
+    except Exception:  # nicht kritisch
         _LOGGER.debug("Statistik-Liste nicht lesbar", exc_info=True)
         return 0
     ent_reg = er.async_get(hass)

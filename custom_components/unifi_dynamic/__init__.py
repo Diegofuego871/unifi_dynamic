@@ -491,7 +491,7 @@ def _register_notification_action_handler(
                 await async_send_removal_notice(
                     hass, entry, mac, name, removed=changed
                 )
-        except Exception:  # noqa: BLE001 - Meldungsaktion darf den Event-Bus nie kippen
+        except Exception:  # Meldungsaktion darf den Event-Bus nie kippen
             _LOGGER.exception(
                 "Meldungsaktion %s für %s (Entry %s) fehlgeschlagen",
                 kind,
@@ -528,7 +528,7 @@ def _register_contact_handler(
                 await async_send_controller_recovered(
                     hass, entry, coordinator.host, seconds
                 )
-        except Exception:  # noqa: BLE001 - Meldung darf den Abfragezyklus nie kippen
+        except Exception:  # Meldung darf den Abfragezyklus nie kippen
             _LOGGER.exception(
                 "Meldung zur Controller-Erreichbarkeit fehlgeschlagen"
             )

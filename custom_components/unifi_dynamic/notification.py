@@ -278,7 +278,7 @@ async def _async_push(
 
         try:
             await _async_call_notify(hass, object_id, plain)
-        except Exception:  # noqa: BLE001 - Meldung darf den Purge nie kippen
+        except Exception:  # Meldung darf den Purge nie kippen
             _LOGGER.exception("Benachrichtigung an '%s' fehlgeschlagen", target)
         return
 
@@ -299,7 +299,7 @@ async def _async_push(
                 {**plain, "entity_id": target},
                 blocking=True,
             )
-        except Exception:  # noqa: BLE001
+        except Exception:
             _LOGGER.exception("Benachrichtigung an '%s' fehlgeschlagen", target)
         return
 
