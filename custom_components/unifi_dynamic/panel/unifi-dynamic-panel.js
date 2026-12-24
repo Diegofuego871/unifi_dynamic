@@ -2124,12 +2124,20 @@ class UnifiDynamicPanel extends HTMLElement {
     if ((!changes.length && !extra.length) || Object.keys(this._settingsErrors()).length) return;
     const values = {};
     for (const key of changes) values[key] = st.draft[key];
+    // Bei ausgeschaltetem Ping ist das Intervall ausgeblendet und wird nicht
+    // geprüft (_settingsErrors). Ein dort stehengebliebener ungültiger Wert
+    // liesse das Backend die ganze Änderung ablehnen; er wird nicht gesendet.
+    if ("ping_interval" in values && !st.draft.ping_enabled) {
+      const [min, max] = (st.data.limits || {}).ping_interval || [0, Infinity];
+      const v = values.ping_interval;
+      if (!Number.isInteger(v) || v < min || v > max) delete values.ping_interval;
+    }
     st.saving = true;
     st.saveError = null;
     this._renderSettings();
     try {
       let result = null;
-      if (changes.length) {
+      if (Object.keys(values).length) {
         result = await this._hass.callWS({
           type: "unifi_dynamic/set_options",
           entry_id: st.entryId,

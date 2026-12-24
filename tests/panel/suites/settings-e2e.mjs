@@ -169,6 +169,22 @@ for (const mobile of [false, true]) {
     await ctx.close();
   }
 }
+// LOG-09 (seit 2.24.0): ein ungültiges Ping-Intervall, das bei
+// ausgeschaltetem Ping ausgeblendet ist, blockiert das Speichern nicht.
+{
+  const { ctx, p, ev, click } = await setup(false, false);
+  await click(".gear-btn");
+  await p.waitForTimeout(300);
+  await ev(`const P=document.querySelector("unifi-dynamic-panel"); const d=P._settings.draft; d.ping_enabled=true; d.ping_interval=5; d.ping_enabled=false; d.scan_interval=40; P._renderSettings();`);
+  check(`[LOG-09] Speichern frei`, await ev(`return !r.querySelector('[data-set="save"]').disabled`));
+  await p.evaluate(() => { window.__setCalls = []; });
+  await click('[data-set="save"]');
+  await p.waitForTimeout(400);
+  const v = await p.evaluate(() => window.__setCalls.at(-1)?.values || null);
+  check(`[LOG-09] gespeichert ohne ungültiges Ping-Intervall`, v && v.scan_interval === 40 && !("ping_interval" in v), JSON.stringify(v));
+  check(`[LOG-09] Dialog zu`, await ev(`return !r.querySelector("dialog.settings").open`));
+  await ctx.close();
+}
 await b.close();
 console.log(ok ? "ALL PASS" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
