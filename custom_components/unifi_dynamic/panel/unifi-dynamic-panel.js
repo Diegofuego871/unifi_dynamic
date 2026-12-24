@@ -2576,6 +2576,7 @@ class UnifiDynamicPanel extends HTMLElement {
     const start = end - span;
     const n = Math.round(span / size);
     const lang = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const tz = this._timeZone();
     const names = new Map(((data.summary && data.summary.aps) || []).map((a) => [a.ap_mac, a.name]));
     const bars = (data.buckets || [])
       .filter((b) => b[0] >= start - size)
@@ -2586,8 +2587,8 @@ class UnifiDynamicPanel extends HTMLElement {
         const d = new Date(b[0] * 1000);
         const time =
           span > 86400
-            ? d.toLocaleString(lang, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
-            : d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+            ? d.toLocaleString(lang, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: tz })
+            : d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", timeZone: tz });
         const tip = `${time} · ${Math.round(b[1])} dBm (${Math.round(b[2])} … ${Math.round(b[3])})${b[5] ? ` · ${names.get(b[5]) || b[5]}` : ""}`;
         return `<i class="pb w${signalBars(b[1])}" style="left:${left.toFixed(2)}%;height:${hgt.toFixed(1)}%" title="${esc(tip)}"></i>`;
       })
@@ -2772,6 +2773,7 @@ class UnifiDynamicPanel extends HTMLElement {
     const p95 = medians.length ? medians[Math.min(medians.length - 1, Math.floor(medians.length * 0.95))] : 1;
     const scale = Math.max(5, Math.ceil(p95 * 1.2));
     const lang = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
+    const tz = this._timeZone();
     const bars = buckets
       .map((b) => {
         const idx = Math.max(0, Math.min(n - 1, Math.floor((b[0] - start) / size)));
@@ -2780,8 +2782,8 @@ class UnifiDynamicPanel extends HTMLElement {
         const d = new Date(b[0] * 1000);
         const time =
           span > 86400
-            ? d.toLocaleString(lang, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })
-            : d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+            ? d.toLocaleString(lang, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: tz })
+            : d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", timeZone: tz });
         const tip = t("pingBarTip")(time, b[1] == null ? t("pingNoReplyShort") : this._fmtMs(b[1]), t("pingLossShort")(lossPct));
         if (b[1] == null) {
           return `<i class="pb none" style="left:${left.toFixed(2)}%" title="${esc(tip)}"></i>`;
@@ -3005,6 +3007,21 @@ class UnifiDynamicPanel extends HTMLElement {
     return t("durDay")(Math.floor(hours / 24), hours % 24);
   }
 
+  // Zeitzone wie im HA-Frontend: Profil "Serverzeit" nutzt die Zeitzone von
+  // Home Assistant (wie Purge-Zeit und Meldungen), sonst - Standard "local" -
+  // die des Browsers (undefined).
+  _timeZone() {
+    const h = this._hass;
+    const tz = h && h.locale && h.locale.time_zone === "server" && h.config && h.config.time_zone;
+    if (!tz) return undefined;
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
+      return tz;
+    } catch {
+      return undefined;
+    }
+  }
+
   // Uhrzeit, bei längeren Zeiträumen mit Wochentag und Datum.
   _formatAvailTime(ms, withDate) {
     const locale = pickLang(this._hass) === "de" ? "de-CH" : "en-US";
@@ -3012,10 +3029,40 @@ class UnifiDynamicPanel extends HTMLElement {
       ? { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }
       : { hour: "2-digit", minute: "2-digit" };
     try {
-      return new Date(ms).toLocaleString(locale, opts);
+      return new Date(ms).toLocaleString(locale, { ...opts, timeZone: this._timeZone() });
     } catch (err) {
       return new Date(ms).toISOString();
     }
+  }
+
+  // Wie _availTicks, aber in einer fremden Zeitzone (Profil "Serverzeit"):
+  // Date rechnet nur in der Zeitzone des Browsers, deshalb in
+  // Viertelstunden-Schritten (auch Zonen mit halber Stunde Versatz) die
+  // volle Stunde bzw. Mitternacht der Zone suchen.
+  _zonedTicks(start, end, mode, step, tz, locale) {
+    const fmt = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit", day: "numeric" });
+    const parts = (ms) => {
+      const o = {};
+      for (const p of fmt.formatToParts(ms)) o[p.type] = Number(p.value);
+      return o;
+    };
+    const ticks = [];
+    const q = 900000;
+    for (let at = Math.ceil((start + 1) / q) * q; at < end; at += q) {
+      const p = parts(at);
+      if (p.minute !== 0) continue;
+      if (mode === "24h") {
+        if (p.hour % step) continue;
+        ticks.push({ at, label: `${String(p.hour).padStart(2, "0")}:00`, minor: p.hour % (step * 2) !== 0 });
+      } else if (p.hour === 0) {
+        if (mode === "7d") {
+          ticks.push({ at, label: new Date(at).toLocaleDateString(locale, { weekday: "short", timeZone: tz }), minor: false });
+        } else if (p.day % 5 === 0 && p.day !== 30) {
+          ticks.push({ at, label: new Date(at).toLocaleDateString(locale, { day: "numeric", month: "numeric", timeZone: tz }), minor: p.day % 10 !== 0 });
+        }
+      }
+    }
+    return ticks;
   }
 
   // Beschriftete Markierungen auf ganzen Stunden bzw. Mitternacht. "minor"
@@ -3038,7 +3085,10 @@ class UnifiDynamicPanel extends HTMLElement {
         mode = hours <= 8 * 24 ? "7d" : "30d";
       }
     }
-    if (mode === "24h") {
+    const tz = this._timeZone();
+    if (tz) {
+      ticks.push(...this._zonedTicks(start, end, mode, step, tz, locale));
+    } else if (mode === "24h") {
       d.setMinutes(0, 0, 0);
       d.setHours(d.getHours() + 1);
       for (; d.getTime() < end; d.setHours(d.getHours() + 1)) {
@@ -4059,7 +4109,8 @@ class UnifiDynamicPanel extends HTMLElement {
     if (!seenAt) return this._t("seenNever");
     try {
       return new Date(seenAt * 1000).toLocaleString(
-        pickLang(this._hass) === "de" ? "de-CH" : "en-US"
+        pickLang(this._hass) === "de" ? "de-CH" : "en-US",
+        { timeZone: this._timeZone() }
       );
     } catch {
       return this._t("seenNever");
@@ -5169,7 +5220,7 @@ class UnifiDynamicPanel extends HTMLElement {
 
     const rows = this._filteredClients();
     const time = this._lastFetchAt
-      ? this._lastFetchAt.toLocaleTimeString(pickLang(this._hass) === "de" ? "de-CH" : "en-US")
+      ? this._lastFetchAt.toLocaleTimeString(pickLang(this._hass) === "de" ? "de-CH" : "en-US", { timeZone: this._timeZone() })
       : "–";
     foot.textContent = t("footer")(rows.length, this._clients.length, time);
 
