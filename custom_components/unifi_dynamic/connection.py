@@ -37,6 +37,7 @@ ERR_ALREADY_CONFIGURED = "already_configured"
 ERR_INVALID_HOST = "invalid_host"
 ERR_SITE_NOT_FOUND = "site_not_found"
 ERR_SSL = "ssl_error"
+ERR_KEY_REQUIRED = "api_key_required"
 
 
 class InvalidAuth(Exception):
@@ -174,6 +175,19 @@ def updated_title(
     return entry.title
 
 
+def key_required(entry: ConfigEntry, host: str, api_key: str | None) -> bool:
+    """
+    Ein neuer Host bekommt den gespeicherten Key nicht ungefragt.
+
+    "Leer = bisherigen Key behalten" gilt nur für denselben Host. Sonst
+    ginge der Key an eine beliebige neue Adresse, ohne dass ihn jemand
+    kennen muss.
+    """
+    if (api_key or "").strip():
+        return False
+    return normalize_host(host) != normalize_host(str(entry.data.get(CONF_HOST, "")))
+
+
 async def async_apply(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -194,6 +208,8 @@ async def async_apply(
     site = entry_site(entry)
     if host_taken(hass, host, entry.entry_id, site):
         return ERR_ALREADY_CONFIGURED
+    if key_required(entry, host, api_key):
+        return ERR_KEY_REQUIRED
     key = (api_key or "").strip() or str(entry.data.get(CONF_API_KEY, ""))
     error, sites = await async_check(hass, host, key, verify_ssl)
     if error:

@@ -371,6 +371,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             if not host:
                 errors[CONF_HOST] = connection.ERR_INVALID_HOST
+            elif connection.key_required(entry, host, user_input.get(CONF_API_KEY)):
+                errors[CONF_API_KEY] = connection.ERR_KEY_REQUIRED
             else:
                 error, sites = await connection.async_check(self.hass, host, api_key, verify_ssl)
                 if error:

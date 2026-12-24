@@ -209,3 +209,34 @@ async def test_api_key_field_is_masked(hass: HomeAssistant) -> None:
     field = schema[key]
     assert isinstance(field, selector.TextSelector)
     assert field.config["type"] == selector.TextSelectorType.PASSWORD
+
+
+async def test_reconfigure_new_host_needs_key(hass: HomeAssistant, aioclient_mock) -> None:
+    """SEC-04: Ein neuer Host bekommt den gespeicherten Key nicht ungefragt."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=HOST, title=f"UniFi {HOST}", data={"host": HOST, "api_key": "OLD", "verify_ssl": False}
+    )
+    entry.add_to_hass(hass)
+    other = "10.0.0.9"
+    aioclient_mock.get(
+        f"https://{other}/proxy/network/integration/v1/sites", json=sites_payload(("default", "Default"))
+    )
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": other, "verify_ssl": False})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"api_key": "api_key_required"}
+    assert aioclient_mock.call_count == 0
+    assert entry.data["host"] == HOST
+
+
+async def test_panel_connection_new_host_needs_key(hass: HomeAssistant, aioclient_mock) -> None:
+    """SEC-04: wie oben für den Verbindungsdialog im Panel."""
+    from custom_components.unifi_dynamic import connection
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=HOST, title=f"UniFi {HOST}", data={"host": HOST, "api_key": "OLD", "verify_ssl": False}
+    )
+    entry.add_to_hass(hass)
+    assert await connection.async_apply(hass, entry, "10.0.0.9", None, False) == "api_key_required"
+    assert aioclient_mock.call_count == 0
+    assert entry.data["host"] == HOST

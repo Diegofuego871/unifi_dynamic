@@ -40,7 +40,7 @@
         },
         "data_description": {
           "host": "Address of the UniFi controller, without https://",
-          "api_key": "Leave empty to keep the stored key."
+          "api_key": "Leave empty to keep the stored key. A new host needs the key again."
         }
       },
       "reconfigure_site": {
@@ -56,7 +56,8 @@
       "invalid_auth": "API key invalid. The controller rejects the key.",
       "invalid_host": "Please enter a host or IP.",
       "already_configured": "This host and site are already used by another hub.",
-      "ssl_error": "Certificate could not be verified. Most UniFi consoles use a self-signed certificate: turn off \"Verify SSL certificate\"."
+      "ssl_error": "Certificate could not be verified. Most UniFi consoles use a self-signed certificate: turn off \"Verify SSL certificate\".",
+      "api_key_required": "Enter the API key again for a new host."
     },
     "abort": {
       "already_configured": "This host and site are already configured.",

@@ -50,6 +50,7 @@ a=E("a","10.0.0.1","OLD"); b=E("b","10.0.0.2","K2",t="Werkstatt"); h=H([a,b])
 run=asyncio.run
 chk("leerer Host", run(c.async_apply(h,a,"  ",None,False))=="invalid_host")
 chk("doppelte IP", run(c.async_apply(h,a,"https://10.0.0.2/",None,False))=="already_configured" and not h.config_entries.updates)
+chk("neuer Host ohne Key -> api_key_required, nichts gesendet (seit 2.24.0)", run(c.async_apply(h,a,"10.0.0.9",None,False))=="api_key_required" and not h.config_entries.updates)
 STATUS["v"]=401; chk("401 -> invalid_auth, nichts gespeichert", run(c.async_apply(h,a,"10.0.0.9","bad",False))=="invalid_auth" and not h.config_entries.updates)
 STATUS["v"]=403; chk("403 -> invalid_auth", run(c.async_check(h,"x","k",False))[0]=="invalid_auth")
 STATUS["v"]=500; chk("500 -> cannot_connect", run(c.async_check(h,"x","k",False))[0]=="cannot_connect")
@@ -57,7 +58,7 @@ STATUS["v"]="net"; chk("Netz -> cannot_connect", run(c.async_check(h,"x","k",Fal
 STATUS["v"]=200; SEEN.clear()
 chk("eigener Host erlaubt, alter Key behalten", run(c.async_apply(h,a,"10.0.0.1","",True)) is None and SEEN[-1]==("https://10.0.0.1/sites","OLD") and a.data["api_key"]=="OLD" and a.data["verify_ssl"] is True)
 chk("neuer Host+Key, Titel mitgezogen, unique_id", run(c.async_apply(h,a,"10.0.0.5"," NEW ",False)) is None and a.data=={"host":"10.0.0.5","api_key":"NEW","verify_ssl":False} and a.title=="UniFi 10.0.0.5" and a.unique_id=="10.0.0.5")
-chk("eigener Titel bleibt", run(c.async_apply(h,b,"10.0.0.7",None,False)) is None and b.title=="Werkstatt")
+chk("eigener Titel bleibt", run(c.async_apply(h,b,"10.0.0.7","K2",False)) is None and b.title=="Werkstatt")
 chk("Reload geplant", h.config_entries.reloads.count("sched")==3)
 # 2.16.0: Sites
 STATUS["v"]=200
@@ -71,7 +72,7 @@ s1=E("s1","10.0.0.20","K"); s1.data["site"]="x7k2"; s1.data["site_name"]="Ferien
 h2=H([s1, E("d","10.0.0.20","K")])
 chk("gleicher Host, andere Site: nicht belegt", not c.host_taken(h2,"10.0.0.20","new","beta") and c.host_taken(h2,"10.0.0.20","new","x7k2") and c.host_taken(h2,"10.0.0.20","new","default"))
 SITES["v"]={"data":[{"internalReference":"default","name":"Default"}]}
-chk("Panel: neuer Host ohne die Site -> site_not_found, nichts gespeichert", run(c.async_apply(h2,s1,"10.0.0.30",None,False))=="site_not_found" and not h2.config_entries.updates)
+chk("Panel: neuer Host ohne die Site -> site_not_found, nichts gespeichert", run(c.async_apply(h2,s1,"10.0.0.30","K2",False))=="site_not_found" and not h2.config_entries.updates)
 SITES["v"]={"data":[{"internalReference":"default","name":"Default"},{"internalReference":"x7k2","name":"Ferienhaus"}]}
-chk("Panel: neuer Host mit der Site -> ok, Site bleibt, Titel mitgezogen", run(c.async_apply(h2,s1,"10.0.0.31",None,False)) is None and s1.data["site"]=="x7k2" and s1.unique_id=="10.0.0.31/x7k2" and s1.title=="UniFi 10.0.0.31 · Ferienhaus")
+chk("Panel: neuer Host mit der Site -> ok, Site bleibt, Titel mitgezogen", run(c.async_apply(h2,s1,"10.0.0.31","K2",False)) is None and s1.data["site"]=="x7k2" and s1.unique_id=="10.0.0.31/x7k2" and s1.title=="UniFi 10.0.0.31 · Ferienhaus")
 print("ALL PASS" if ok else "SOME FAILED")

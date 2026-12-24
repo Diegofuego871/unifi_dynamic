@@ -108,6 +108,15 @@ for (const mobile of [false, true]) {
     await click('[data-conn="save"]');
     await p.waitForTimeout(500);
     check(`[${tag}] doppelte IP abgelehnt`, (await ev(`return r.querySelector("dialog.conn-edit .dlg-error")?.textContent||""`)).includes("anderen Hub"));
+    // Seit 2.24.0: neuer Host ohne Key und Zertifikatsfehler haben eigene Texte
+    await p.evaluate(() => { window.__connErrors = ["api_key_required"]; });
+    await click('[data-conn="save"]');
+    await p.waitForTimeout(500);
+    check(`[${tag}] neuer Host braucht Key`, (await ev(`return r.querySelector("dialog.conn-edit .dlg-error")?.textContent||""`)).startsWith("Für einen neuen Host den API-Key"));
+    await p.evaluate(() => { window.__connErrors = ["ssl_error"]; });
+    await click('[data-conn="save"]');
+    await p.waitForTimeout(500);
+    check(`[${tag}] Zertifikatsfehler benannt`, (await ev(`return r.querySelector("dialog.conn-edit .dlg-error")?.textContent||""`)).startsWith("Zertifikat konnte nicht geprüft werden"));
     const c2 = await p.evaluate(() => window.__connCalls.at(-1));
     check(`[${tag}] ohne Key: api_key nicht gesendet`, !("api_key" in c2), JSON.stringify(c2));
     check(`[${tag}] keine JS-Fehler`, t.errors.length === 0, t.errors.join("; "));
