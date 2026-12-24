@@ -2309,9 +2309,9 @@ export const PANEL_CSS = `
         .ld-coy .tail { fill: var(--udc-text2); }
         .ld-stars { position: absolute; bottom: 30px; width: 34px; height: 14px; opacity: 0; z-index: 3; animation: ld-rr-stars 9s linear infinite; }
         .ld-stars span { position: absolute; top: 0; font-size: 11px; color: #f0c030; animation: ld-rr-orbit 1s linear infinite; }
-        .ld-stars span:nth-child(2) { animation-delay: -.33s; } .stars span:nth-child(3) { animation-delay: -.66s; }
+        .ld-stars span:nth-child(2) { animation-delay: -.33s; } .ld-stars span:nth-child(3) { animation-delay: -.66s; }
         .ld-dust { position: absolute; bottom: 20px; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, #e0a060 45%, var(--udc-card)); opacity: 0; left: calc(72% - 6px); animation: ld-rr-dust 9s ease-out infinite; z-index: 3; }
-        .ld-dust.b { --dx: -14px; } .dust.a { --dx: -4px; }
+        .ld-dust.b { --dx: -14px; } .ld-dust.a { --dx: -4px; }
         @keyframes ld-rr-rrfill { 0% { width: 0; } 28% { width: calc(72% + 30px); } 36% { width: calc(72% + 37px); } 90%, 100% { width: 100%; } }
         /* Bis 28 % vor dem Portal, dann in die Mitte (Vogelmitte = Portalmitte
            bei 72% + 37px), dabei kleiner, etwas höher und dunkler. */

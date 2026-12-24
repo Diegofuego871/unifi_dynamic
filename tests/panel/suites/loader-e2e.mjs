@@ -67,6 +67,11 @@ for (const mobile of [false, true]) {
     await ev(`const p=${panel}; p._history=null; p._recorderCache={}; p._openDialog([...p._clients].find(c=>c.mac==="aa:bb:cc:dd:ee:01").entry_id+"|aa:bb:cc:dd:ee:01"); r.querySelector('dialog.device [data-dlg="stat"][data-kind="avail"]').click()`);
     await f.waitForFunction(new Function(`return ${R}.querySelector("dialog.stat-dlg .avail-loading")`), null, { timeout: 5000 });
     check(`[${tag}] Loader ${kind} im Dialog`, await ev(`return r.querySelector("dialog.stat-dlg .avail-loading").classList.contains("ld-${kind}")`));
+    if (kind === "runner") {
+      // OLD-10 (seit 2.24.0): dritter Stern verzögert, Staub "a" mit Versatz
+      const st = await ev(`const l=r.querySelector("dialog.stat-dlg .avail-loading"); return [getComputedStyle(l.querySelector(".ld-stars span:nth-child(3)")).animationDelay, getComputedStyle(l.querySelector(".ld-dust.a")).getPropertyValue("--dx").trim()]`);
+      check(`[${tag}] Läufer: dritter Stern und Staub a mit eigenen Werten`, st[0] === "-0.66s" && st[1] === "-4px", JSON.stringify(st));
+    }
     await p.waitForTimeout(kind === "penguin" ? 4400 : kind === "runner" ? 5400 : 2600);
     await ev(`r.querySelector("dialog.stat-dlg .avail-loading").scrollIntoView({block:"center"})`);
     await p.screenshot({ path: `${OUT}/loader-${tag}-${kind}.png` });
