@@ -1,0 +1,86 @@
+"""
+Mehrere Hubs, fehlgeschlagenes Setup und Reload während eines Ausfalls
+(Befunde LOG-01, LOG-02, LOG-03 aus dem Review zu 2.23.1).
+"""
+
+from __future__ import annotations
+
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.unifi_dynamic.const import DOMAIN
+
+MAC = "aa:bb:cc:00:12:34"
+CLIENT = {"mac": MAC, "name": "Laptop", "ip": "192.0.2.10", "is_wired": True}
+
+
+def _mock(aioclient_mock, host, clients, status=200):
+    aioclient_mock.get(
+        f"https://{host}/proxy/network/api/s/default/stat/sta",
+        json={"data": clients},
+        status=status,
+    )
+    aioclient_mock.get(
+        f"https://{host}/proxy/network/api/s/default/stat/device", json={"data": []}
+    )
+
+
+async def _setup(hass, host, **opts):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=host,
+        title=f"UniFi {host}",
+        data={"host": host, "api_key": "KEY", "verify_ssl": False},
+        options={"scan_interval": 30, "purge_days": 30, **opts},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _client_entities(hass, entry_id):
+    ent_reg = er.async_get(hass)
+    return [
+        e
+        for e in er.async_entries_for_config_entry(ent_reg, entry_id)
+        if e.unique_id.endswith(MAC)
+    ]
+
+
+async def test_remove_on_hub_a_keeps_hub_b(hass, aioclient_mock):
+    """LOG-01: Entfernen auf Hub A lässt Gerät und Entitäten von Hub B stehen."""
+    _mock(aioclient_mock, "10.0.0.1", [CLIENT])
+    _mock(aioclient_mock, "10.0.0.2", [CLIENT])
+    a = await _setup(hass, "10.0.0.1")
+    b = await _setup(hass, "10.0.0.2")
+    before_b = _client_entities(hass, b.entry_id)
+    assert before_b
+
+    hass.data[DOMAIN][a.entry_id].remove_client_now(MAC)
+    await hass.async_block_till_done()
+
+    assert len(_client_entities(hass, b.entry_id)) == len(before_b)
+    assert _client_entities(hass, a.entry_id) == []
+    dev_reg = dr.async_get(hass)
+    assert dr.async_entries_for_config_entry(dev_reg, b.entry_id)
+
+
+async def test_remove_single_hub_still_removes_device(hass, aioclient_mock):
+    """LOG-01: Mit nur einem Hub verschwindet das Gerät wie bisher."""
+    _mock(aioclient_mock, "10.0.0.1", [CLIENT])
+    a = await _setup(hass, "10.0.0.1")
+    dev_reg = dr.async_get(hass)
+    client_devices = [
+        d
+        for d in dr.async_entries_for_config_entry(dev_reg, a.entry_id)
+        if (DOMAIN, MAC) in d.identifiers
+    ]
+    assert len(client_devices) == 1
+
+    hass.data[DOMAIN][a.entry_id].remove_client_now(MAC)
+    await hass.async_block_till_done()
+
+    assert dev_reg.async_get(client_devices[0].id) is None
+    assert _client_entities(hass, a.entry_id) == []

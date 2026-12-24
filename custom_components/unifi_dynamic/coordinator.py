@@ -1370,7 +1370,9 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
             if dry_run:
                 if device is not None:
-                    result.removed_devices += 1
+                    result.removed_devices += self._detach_client_device(
+                        dev_reg, device, dry_run=True
+                    )
                 continue
 
             _, removed_devices = self._remove_client_records(
@@ -1439,8 +1441,7 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         removed_devices = 0
         device = get_client_device(dev_reg, self.entry.entry_id, mac)
         if device is not None:
-            dev_reg.async_remove_device(device.id)
-            removed_devices = 1
+            removed_devices = self._detach_client_device(dev_reg, device)
 
         self._client_cache.pop(mac, None)
         self._known_names.pop(mac, None)
@@ -1515,6 +1516,38 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             and ent.unique_id.startswith(prefix)
             and ent.unique_id.endswith(f".{mac_l}")
         ]
+
+    @callback
+    def _detach_client_device(
+        self, dev_reg: dr.DeviceRegistry, device: dr.DeviceEntry, dry_run: bool = False
+    ) -> int:
+        """
+        Löst das Gerät eines Clients von diesem Hub und gibt 1 zurück, wenn
+        es dabei ganz entfernt wurde.
+
+        Vor Home Assistant 2026.8 sind Device-Identifier global: sehen zwei
+        Hubs dieselbe MAC, teilen sie sich ein Gerät mit beiden Config
+        Entries. async_remove_device löschte dann auch Gerät und Entitäten
+        des anderen Hubs. Deshalb wird dort nur dieser Entry abgehängt; HA
+        entfernt das Gerät selbst, sobald kein Entry mehr daran hängt.
+        Ab 2026.8 gehört jedes Gerät genau einem Entry, dort bleibt der
+        direkte Aufruf (remove_config_entry_id meldet dort eine Deprecation).
+        Mit dry_run wird nur gezählt (Testlauf des Purge).
+        """
+        if _HAS_DEVICE_BY_IDENTIFIER:
+            if not dry_run:
+                dev_reg.async_remove_device(device.id)
+            return 1
+        entry_id = self.entry.entry_id
+        if entry_id not in device.config_entries:
+            return 0
+        if device.config_entries == {entry_id}:
+            if not dry_run:
+                dev_reg.async_remove_device(device.id)
+            return 1
+        if not dry_run:
+            dev_reg.async_update_device(device.id, remove_config_entry_id=entry_id)
+        return 0
 
     def _purge_orphan_devices(
         self,
