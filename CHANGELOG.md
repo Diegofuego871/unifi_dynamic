@@ -5,6 +5,41 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.23.2] - 2026-12-24
+
+### Fixed
+
+- **Settings dialog shows only its own hub's load error.** When switching
+  quickly from one hub's settings to another's, a late load error from the
+  first hub could appear in the second hub's dialog.
+- **No ping round after unloading.** A ping round still running when the
+  integration was unloaded or reloaded could finish afterwards and save
+  results. The first round is now bound to the config entry and a stopped
+  pinger discards its round.
+- **No daily update check timer after stopping.** If the update check was
+  stopped while its first request was still running, a daily timer was
+  created anyway.
+- **Stricter check of the GitHub release response.** A response that is not
+  a JSON object is now treated as an invalid response instead of raising,
+  and the release link is only taken over if it points to
+  `https://github.com/`.
+
+### Changed
+
+- Less work per poll: the hub summary counts clients without building panel
+  rows, the sensor platform computes the entity slug only for new entities,
+  and the settings dialog no longer renders its version area while closed.
+- CI workflows run with read-only `GITHUB_TOKEN` permissions.
+- Removed dead code: unused functions and properties in the backend, unused
+  panel branches, texts, CSS rules, an icon and a theme variable, and a
+  leftover simulator handler. Comments and docstrings updated.
+
+### Tests
+
+- New Python tests for the update check, the hub summary and ping rounds
+  during unloading; `settings-e2e` checks for the version area and for load
+  errors of another hub. All red against 2.23.1.
+
 ## [2.23.1] - 2026-12-19
 
 ### Fixed
@@ -1976,6 +2011,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.23.2]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.2
 [2.23.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.1
 [2.23.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.0
 [2.22.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.22.0
