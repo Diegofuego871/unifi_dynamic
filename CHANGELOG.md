@@ -5,6 +5,94 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.24.0] - 2026-12-24
+
+### Breaking
+
+- **The actions `purge_now` and `remove_client` are for administrators
+  only.** Until now any signed-in user could call them, while the panel and
+  all its commands already required administrator rights. Automations and
+  scripts without a user keep working. A non-administrator calling an
+  action directly (for example from a dashboard button) now gets
+  "Unauthorized". The buttons "Never remove" and "Remove now" in a push
+  likewise only work for administrators.
+
+### Security
+
+- **New setups verify the controller's certificate.** The switch "Verify SSL
+  certificate" is now on by default when adding a hub, so the API key is no
+  longer sent to a host whose certificate was not checked. Most UniFi
+  consoles use a self-signed certificate; the form then says "Certificate
+  could not be verified" and points to the switch. Hubs set up earlier keep
+  their setting and keep working.
+- **A new host needs the API key again.** In "Reconfigure" and in the
+  panel's connection dialog, leaving the key empty keeps the stored key only
+  for the same host. Before, the stored key went to any new address.
+- **The API key is entered masked when adding a hub**, like everywhere else.
+
+### Fixed
+
+- **Removing a client on one hub no longer removes it on another hub**
+  (Home Assistant before 2026.8, several hubs seeing the same device).
+- **A long controller outage no longer shortens the purge age.** If the
+  controller was unreachable for more than an hour while Home Assistant kept
+  running, the first successful poll now credits that gap, as after a
+  Home Assistant restart. Clients that were away during the outage are no
+  longer removed early.
+- **A rejected API key is no longer reported as an outage.** HTTP 401/403
+  starts the re-authentication only; no "controller not reachable"
+  notification, no gaps in the controller history.
+- **The "controller not reachable" notification clears after a reload**
+  during an outage, and no second one is sent.
+- **Short real interruptions are no longer deleted** after increasing the
+  polling interval (the cleanup for a bug up to 2.11.2 now runs once).
+- **No ghost hub after a failed setup**: a hub that could not be set up no
+  longer appears in the panel.
+- **Removing the last hub removes the panel entry and the hub's storage
+  files**; adding a hub later brings the panel back.
+- **Settings in the panel:** a client protected in the meantime (push
+  action, row menu) is no longer lost when saving the protection list; an
+  invalid ping interval hidden behind "ping off" no longer blocks saving;
+  the ping permission notice is no longer replaced by the reload notice.
+- **Times in the panel follow the time zone setting of your profile**
+  ("Server time" used to be ignored).
+- **MAC addresses are checked strictly** in `remove_client` and push actions
+  (values like "0x..." are rejected as invalid).
+- **No log warning on re-authentication and "Reconfigure"** on Home
+  Assistant 2026.10 and later. The confirmation text is the integration's
+  own again ("API key renewed.").
+- **Device lookups without the deprecated `DeviceEntry.config_entries`**
+  (warning since Home Assistant 2026.10, removal in 2027.10).
+- Table row "No clients found" spans all columns; the third star and the
+  dust of the "Runner" loader animate as intended; settings switches no
+  longer carry a hidden second knob, the column switches are 34 px wide as
+  designed.
+
+### Changed
+
+- **Fewer recorder rows with ping on.** The ping entities are written when a
+  5-minute block completes (at most every 5 minutes) instead of on every
+  controller poll; their 24-hour attributes update every 5 minutes.
+- **Less log noise during an outage:** one warning per outage, further
+  failed polls only in the debug log.
+- **Less work per panel refresh:** per-client figures are recomputed only
+  after a new poll or ping round, and the table is only rebuilt when its
+  content changes (keyboard focus stays on its row).
+- Texts: ping option mentions the 31 days, the action descriptions mention
+  the administrator requirement; icons for the Updates and Ping sections;
+  README corrected (SSL, 15 WebSocket commands, outage notification).
+- Code: duplicate helpers merged, `noqa` comments cleaned up.
+
+### Tests
+
+- New Python tests for several hubs, failed setup, reloads during an
+  outage, outage credit, rejected keys, log volume, MAC parsing, device
+  entries, re-authentication, certificate errors, the new-host rule,
+  administrator checks, ping entity writes and the panel figure cache.
+  New panel suite `timezone-e2e`; `settings-e2e`, `rerender-e2e`,
+  `connedit-e2e` and `loader-e2e` extended. The test of each fix fails
+  against 2.23.2.
+
 ## [2.23.2] - 2026-12-24
 
 ### Fixed
@@ -2011,6 +2099,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.24.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.24.0
 [2.23.2]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.2
 [2.23.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.1
 [2.23.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.0
