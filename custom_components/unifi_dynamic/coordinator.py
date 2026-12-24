@@ -338,6 +338,10 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # HA startet einmalig "Erneut authentifizieren".
         self._auth_failed = False
         self._avail_pruned_at = 0.0
+        # Die Bereinigung der Scheinunterbrüche (_drop_phantom_outages) gilt
+        # nur für Daten aus 2.7.0 bis 2.11.2 und läuft genau einmal. Ohne
+        # gespeichertes Protokoll gibt es keine alten Daten.
+        self._avail_phantom_cleaned = True
         self._avail_store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_{AVAIL_STORE_SUFFIX}"
         )
@@ -389,7 +393,11 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     # -- Verfügbarkeitsprotokoll ----------------------------------------------
 
     def _avail_to_save(self) -> dict[str, Any]:
-        return {"tick": self._avail_tick, "clients": self._avail}
+        return {
+            "tick": self._avail_tick,
+            "clients": self._avail,
+            "phantom_cleaned": self._avail_phantom_cleaned,
+        }
 
     def _schedule_avail_save(self) -> None:
         self._avail_saver.schedule()
@@ -415,8 +423,14 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 if clean:
                     self._avail[str(mac).lower()] = clean
         # Scheinbare Unterbrüche aus 2.7.0 bis 2.11.2 entfernen (siehe
-        # _drop_phantom_outages); danach wieder speichern.
-        if self._drop_phantom_outages():
+        # _drop_phantom_outages), einmalig: die Grenze hängt vom aktuellen
+        # Intervall ab. Bei jedem Start liefe sie nach einer Vergrösserung des
+        # Intervalls auch über echte kurze Unterbrüche. Das Flag wird danach
+        # in jedem Fall gespeichert.
+        self._avail_phantom_cleaned = bool(stored.get("phantom_cleaned"))
+        if not self._avail_phantom_cleaned:
+            self._drop_phantom_outages()
+            self._avail_phantom_cleaned = True
             self._schedule_avail_save()
         tick = as_epoch_seconds(stored.get("tick"))
         # Lief HA länger nicht, ist über diese Zeit nichts bekannt: ab dem

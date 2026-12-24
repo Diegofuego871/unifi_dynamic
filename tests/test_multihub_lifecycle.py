@@ -199,3 +199,65 @@ async def test_long_scan_interval_without_failure_ages_normally(
         await hass.async_block_till_done()
 
     assert coordinator._client_cache[MAC]["_seen_at"] == seen_before
+
+
+async def test_phantom_cleanup_runs_only_once(hass, aioclient_mock, hass_storage):
+    """
+    LOG-06: Die Bereinigung der Scheinunterbrüche aus 2.11.2 läuft einmal.
+
+    Ein echter Unterbruch von 5 Minuten, aufgezeichnet mit 30 s Intervall,
+    darf nach einer Vergrösserung des Intervalls auf 600 s (Grenze 900 s)
+    nicht verschwinden.
+    """
+    host = "10.0.0.1"
+    _mock(aioclient_mock, host, [CLIENT])
+    now = dt_util.utcnow().timestamp()
+    events = [[now - 7200, 1], [now - 3600, 0], [now - 3300, 1]]
+    hass_storage[f"{DOMAIN}_e1_availability"] = {
+        "version": 1,
+        "key": f"{DOMAIN}_e1_availability",
+        "data": {"tick": now - 30, "clients": {MAC: events}, "phantom_cleaned": True},
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        entry_id="e1",
+        unique_id=host,
+        title=f"UniFi {host}",
+        data={"host": host, "api_key": "KEY", "verify_ssl": False},
+        options={"scan_interval": 600, "purge_days": 30},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    states = [ev[1] for ev in coordinator._avail[MAC]]
+    assert [now - 3600, 0] in coordinator._avail[MAC], states
+
+
+async def test_phantom_cleanup_still_runs_for_old_data(hass, aioclient_mock, hass_storage):
+    """LOG-06: Daten ohne Flag (vor 2.24.0) werden wie bisher einmal bereinigt."""
+    host = "10.0.0.1"
+    _mock(aioclient_mock, host, [CLIENT])
+    now = dt_util.utcnow().timestamp()
+    events = [[now - 7200, 1], [now - 3600, 0], [now - 3570, 1]]
+    hass_storage[f"{DOMAIN}_e1_availability"] = {
+        "version": 1,
+        "key": f"{DOMAIN}_e1_availability",
+        "data": {"tick": now - 30, "clients": {MAC: events}},
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        entry_id="e1",
+        unique_id=host,
+        title=f"UniFi {host}",
+        data={"host": host, "api_key": "KEY", "verify_ssl": False},
+        options={"scan_interval": 30, "purge_days": 30},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    assert [now - 3600, 0] not in coordinator._avail[MAC]
+    assert coordinator._avail_to_save()["phantom_cleaned"] is True
