@@ -754,6 +754,9 @@ async def _async_register_brand_path(hass: HomeAssistant) -> None:
 # ---------------------------------------------------------------------------
 
 
+_PANEL_STATIC_REGISTERED = f"{DOMAIN}_panel_static_registered"
+
+
 async def _async_register_panel(hass: HomeAssistant) -> None:
     """
     Registriert das Panel im Menü, einmal pro Home-Assistant-Instanz.
@@ -777,13 +780,18 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         return
 
     own = handles_safe_area()
-    try:
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(PANEL_STATIC_URL_PATH, str(panel_dir), True)]
-        )
-    except Exception as err:  # noqa: BLE001 - Panel ist optional, Setup darf nicht kippen
-        _LOGGER.warning("Panel konnte nicht registriert werden: %s", err)
-        return
+    # Der statische Pfad lässt sich nicht abmelden und kein zweites Mal
+    # anmelden. Er bleibt deshalb auch, wenn das Panel mit dem letzten Hub
+    # entfernt und später für einen neuen Hub wieder angemeldet wird.
+    if _PANEL_STATIC_REGISTERED not in hass.data:
+        try:
+            await hass.http.async_register_static_paths(
+                [StaticPathConfig(PANEL_STATIC_URL_PATH, str(panel_dir), True)]
+            )
+        except Exception as err:  # noqa: BLE001 - Panel ist optional, Setup darf nicht kippen
+            _LOGGER.warning("Panel konnte nicht registriert werden: %s", err)
+            return
+        hass.data[_PANEL_STATIC_REGISTERED] = True
 
     # require_admin in beiden Fällen: konsistent mit den WebSocket-Befehlen,
     # die alle @websocket_api.require_admin tragen (löschen und Ausnahmeliste

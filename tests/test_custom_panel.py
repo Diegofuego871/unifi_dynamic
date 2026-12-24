@@ -221,3 +221,17 @@ def test_manifest_and_panel_files() -> None:
     assert f'customElements.define("{PANEL_ELEMENT}"' in panel_js
     # Beide Einstiege teilen sich die Übernahme der Farben
     assert "./frame.js${location.search}" in (PANEL_DIR / "panel.html").read_text(encoding="utf-8")
+
+
+async def test_panel_registered_again_after_removal(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    LOG-07: Nach dem Entfernen des letzten Hubs meldet ein neuer Hub das
+    Panel wieder an; der statische Pfad bleibt aus dem ersten Lauf (aiohttp
+    nimmt ihn kein zweites Mal an).
+    """
+    own, _builtin = _prepare(hass, monkeypatch, True)
+    await integration._async_register_panel(hass)
+    hass.data.pop(integration.DATA_PANEL_REGISTERED)
+    await integration._async_register_panel(hass)
+    assert len(own) == 2
+    hass.http.async_register_static_paths.assert_awaited_once()
