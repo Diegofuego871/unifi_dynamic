@@ -2095,7 +2095,9 @@ class UnifiDynamicPanel extends HTMLElement {
       }
     }
     const body = dialog.querySelector(".dlg-body");
-    let note = dialog.querySelector(".set-note");
+    // Nur der Hinweis zum Neuladen; der Ping-Hinweis (.ping-note, fehlende
+    // Rechte) trägt dieselbe Grundklasse und steht davor.
+    let note = dialog.querySelector(".set-note:not(.ping-note)");
     const reload = ["scan_interval", "purge_time", "ping_enabled", "ping_interval"].some((k) => changes.includes(k));
     if (reload && !note && body) {
       note = document.createElement("div");

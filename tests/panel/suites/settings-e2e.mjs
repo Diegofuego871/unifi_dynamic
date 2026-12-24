@@ -205,6 +205,23 @@ for (const mobile of [false, true]) {
   await p.evaluate(() => { window.__extraExcluded = {}; });
   await ctx.close();
 }
+// OLD-23 (seit 2.24.0): der Ping-Hinweis (fehlende Rechte) und der Hinweis
+// zum Neuladen kommen sich nicht in die Quere.
+{
+  const { ctx, p, ev, click } = await setup(false, false);
+  await p.evaluate(() => { window.__pingStatus = { ...window.__pingStatus, entry1: "permission" }; });
+  await click(".gear-btn");
+  await p.waitForTimeout(300);
+  await click('[data-set="section"][data-id="ping"]');
+  check(`[OLD-23] Ping-Hinweis sichtbar`, await ev(`return !!r.querySelector("dialog.settings .ping-note")`));
+  // Änderung ohne Neuladen: der Ping-Hinweis bleibt
+  await ev(`const P=document.querySelector("unifi-dynamic-panel"); P._settings.draft.purge_days=44; P._updateSettingsMeta();`);
+  check(`[OLD-23] Ping-Hinweis bleibt bei Änderung ohne Neuladen`, await ev(`return !!r.querySelector("dialog.settings .ping-note")`));
+  // Änderung mit Neuladen: zusätzlich der Hinweis zum Neuladen
+  await ev(`const P=document.querySelector("unifi-dynamic-panel"); P._settings.draft.scan_interval=45; P._updateSettingsMeta();`);
+  check(`[OLD-23] Hinweis zum Neuladen erscheint`, await ev(`return [...r.querySelectorAll("dialog.settings .set-note:not(.ping-note)")].some((n) => n.textContent.length > 0) && !!r.querySelector("dialog.settings .ping-note")`));
+  await ctx.close();
+}
 await b.close();
 console.log(ok ? "ALL PASS" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
