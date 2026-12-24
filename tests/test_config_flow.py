@@ -119,3 +119,50 @@ async def test_reconfigure_back_to_default_drops_site(hass: HomeAssistant, aiocl
     assert "site" not in entry.data and "site_name" not in entry.data
     assert entry.unique_id == HOST
     assert entry.title == f"UniFi {HOST}"
+
+
+async def _noop_listener(hass, entry) -> None:
+    """Steht für den Update-Listener aus async_setup_entry."""
+
+
+async def test_reauth_with_update_listener_without_warning(
+    hass: HomeAssistant, aioclient_mock, caplog
+) -> None:
+    """
+    OLD-01: Neuanmeldung bei einem Entry mit Update-Listener lädt neu,
+    ohne die Warnung von HA 2026.10 ("has an update listener").
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=HOST, title=f"UniFi {HOST}", data={"host": HOST, "api_key": "OLD", "verify_ssl": False}
+    )
+    entry.add_to_hass(hass)
+    entry.add_update_listener(_noop_listener)
+    aioclient_mock.get(SITES_URL, json=sites_payload(("default", "Default")))
+    result = await entry.start_reauth_flow(hass)
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"api_key": "NEW"})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data["api_key"] == "NEW"
+    reload.assert_called_once_with(entry.entry_id)
+    assert "update listener" not in caplog.text
+
+
+async def test_reconfigure_with_update_listener_without_warning(
+    hass: HomeAssistant, aioclient_mock, caplog
+) -> None:
+    """OLD-01: wie oben für "Neu konfigurieren"."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=HOST, title=f"UniFi {HOST}", data={"host": HOST, "api_key": "OLD", "verify_ssl": False}
+    )
+    entry.add_to_hass(hass)
+    entry.add_update_listener(_noop_listener)
+    aioclient_mock.get(SITES_URL, json=sites_payload(("default", "Default"), ("x7k2", "Ferienhaus")))
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST, "verify_ssl": False})
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload:
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"site": "x7k2"})
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.unique_id == f"{HOST}/x7k2"
+    reload.assert_called_once_with(entry.entry_id)
+    assert "update listener" not in caplog.text

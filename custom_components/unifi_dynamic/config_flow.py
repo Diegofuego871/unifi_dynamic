@@ -322,8 +322,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_API_KEY: api_key}
+                return self._update_reload_abort(
+                    entry,
+                    "reauth_successful",
+                    data={**entry.data, CONF_API_KEY: api_key},
                 )
         return self.async_show_form(
             step_id="reauth_confirm",
@@ -431,12 +433,29 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         else:
             data_updates = {**data, CONF_SITE: site, CONF_SITE_NAME: site_name}
         new_data = {k: v for k, v in {**entry.data, **data_updates}.items() if v is not None}
-        return self.async_update_reload_and_abort(
+        return self._update_reload_abort(
             entry,
+            "reconfigure_successful",
             unique_id=connection.unique_id_for(host, site),
             title=connection.updated_title(entry, host, site, site_name),
             data=new_data,
         )
+
+    @callback
+    def _update_reload_abort(
+        self, entry: config_entries.ConfigEntry, reason: str, **changes: Any
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Entry aktualisieren, neu laden, Flow beenden.
+
+        Wie async_update_reload_and_abort bis HA 2026.9. Ab 2026.10 meldet
+        jene bei Entries mit Update-Listener eine Warnung im Log; der Listener
+        dieser Integration lädt aber nur bei geänderten Optionen neu, nicht
+        bei neuem Key, Host oder Standort. Deshalb hier selbst.
+        """
+        self.hass.config_entries.async_update_entry(entry, **changes)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_abort(reason=reason)
 
     @staticmethod
     @callback
