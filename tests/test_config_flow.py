@@ -197,3 +197,15 @@ async def test_existing_entry_without_ssl_field_keeps_no_verification(hass: Home
     entry = MockConfigEntry(domain=DOMAIN, unique_id=HOST, data={"host": HOST, "api_key": "K"})
     entry.add_to_hass(hass)
     assert UnifiDynamicCoordinator(hass, entry).verify_ssl is False
+
+
+async def test_api_key_field_is_masked(hass: HomeAssistant) -> None:
+    """SEC-05: Der API-Key wird schon bei der Einrichtung verdeckt eingegeben."""
+    from homeassistant.helpers import selector
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    schema = result["data_schema"].schema
+    key = next(k for k in schema if str(k) == "api_key")
+    field = schema[key]
+    assert isinstance(field, selector.TextSelector)
+    assert field.config["type"] == selector.TextSelectorType.PASSWORD

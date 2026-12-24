@@ -250,7 +250,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(CONF_HOST): str,
-                vol.Required(CONF_API_KEY): str,
+                # Verdeckt wie bei Neuanmeldung, Neu konfigurieren und Panel.
+                vol.Required(CONF_API_KEY): selector.TextSelector(
+                    selector.TextSelectorConfig(
+                        type=selector.TextSelectorType.PASSWORD
+                    )
+                ),
                 vol.Optional(CONF_VERIFY_SSL, default=NEW_ENTRY_VERIFY_SSL): bool,
                 vol.Optional(
                     CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
