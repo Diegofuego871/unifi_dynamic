@@ -105,6 +105,7 @@ from .coordinator import (
     preferred_client_name,
 )
 from .notification import (
+    MAC_HEX,
     async_send_controller_offline,
     async_send_controller_recovered,
     async_send_exclusion_notice,
@@ -1616,9 +1617,8 @@ def _normalize_mac(raw: str) -> str | None:
     token = "".join(c for c in raw.strip().lower() if c not in ":-. ")
     if len(token) != 12:
         return None
-    try:
-        int(token, 16)
-    except ValueError:
+    # int(token, 16) nähme auch "0x…", "+…" und "_" an.
+    if not MAC_HEX.fullmatch(token):
         return None
     return ":".join(token[i : i + 2] for i in range(0, 12, 2))
 

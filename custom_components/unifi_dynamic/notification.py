@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.components import persistent_notification
@@ -61,6 +62,9 @@ from .coordinator import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Genau 12 Hexziffern in Kleinbuchstaben (MAC ohne Trennzeichen).
+MAC_HEX = re.compile(r"[0-9a-f]{12}")
 
 
 # ---------------------------------------------------------------------------
@@ -168,9 +172,8 @@ def parse_client_action(action: str) -> tuple[str, str, str] | None:
     if not entry_id or len(token) != 12:
         return None
 
-    try:
-        int(token, 16)
-    except ValueError:
+    # int(token, 16) nähme auch "0x…", "+…" und "_" an.
+    if not MAC_HEX.fullmatch(token):
         return None
 
     mac = ":".join(token[i : i + 2] for i in range(0, 12, 2))
