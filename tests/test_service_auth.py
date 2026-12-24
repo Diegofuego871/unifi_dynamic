@@ -66,3 +66,33 @@ async def test_admin_and_automation_allowed(hass, aioclient_mock, hass_admin_use
         await hass.services.async_call(
             DOMAIN, service, data, blocking=True, return_response=True, context=context
         )
+
+
+def _action(entry_id: str) -> dict:
+    return {"action": f"UNIFI_DYNAMIC_PURGE|{entry_id}|{MAC.replace(':', '')}"}
+
+
+async def test_notification_action_from_non_admin_is_ignored(
+    hass, aioclient_mock, hass_read_only_user
+):
+    """SEC-03: Die Aktion "Jetzt entfernen" eines Nicht-Admins wirkt nicht."""
+    entry = await _setup(hass, aioclient_mock)
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        _action(entry.entry_id),
+        context=Context(user_id=hass_read_only_user.id),
+    )
+    await hass.async_block_till_done()
+    assert MAC in hass.data[DOMAIN][entry.entry_id]._client_cache
+
+
+async def test_notification_action_from_admin_works(hass, aioclient_mock, hass_admin_user):
+    """SEC-03: Für Admins bleibt die Aktion wie bisher."""
+    entry = await _setup(hass, aioclient_mock)
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        _action(entry.entry_id),
+        context=Context(user_id=hass_admin_user.id),
+    )
+    await hass.async_block_till_done()
+    assert MAC not in hass.data[DOMAIN][entry.entry_id]._client_cache

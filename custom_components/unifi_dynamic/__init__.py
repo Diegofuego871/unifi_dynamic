@@ -438,6 +438,20 @@ def _register_notification_action_handler(
         # hier im Code unterscheiden.
         _LOGGER.debug("Meldungsaktion %s für %s empfangen", kind, mac)
 
+        # Die Companion-App feuert das Event im Namen des Benutzers, dem sie
+        # gehört; über ihren Webhook kann jede registrierte App beliebige
+        # Events feuern. Wie Dienste und Panel nur für Administratoren.
+        try:
+            await _async_require_admin(hass, event.context)
+        except (Unauthorized, UnknownUser):
+            _LOGGER.warning(
+                "Meldungsaktion %s für %s abgelehnt: Benutzer ist kein "
+                "Administrator",
+                kind,
+                mac,
+            )
+            return
+
         try:
             # Name vor dem Entfernen bestimmen, danach ist er aus dem Cache
             # weg. Bewusst innerhalb des try: ein Fehler beim Entfernen
