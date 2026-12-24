@@ -261,7 +261,8 @@ window.__panelSettings = window.__panelSettings || { prerelease: false };
           throw new Error(`boom ${msg.entry_id}`);
         }
         await new Promise((r) => setTimeout(r, 40));
-        const values = { ...window.__opts[msg.entry_id], purge_exclude: clients.filter((c) => c.entry_id === msg.entry_id && c.excluded).map((c) => c.mac) };
+        // __extraExcluded: gleichzeitig (Push-Aktion, Zeilenmenü) geschützte MACs (Test LOG-12)
+        const values = { ...window.__opts[msg.entry_id], purge_exclude: [...clients.filter((c) => c.entry_id === msg.entry_id && c.excluded).map((c) => c.mac), ...((window.__extraExcluded || {})[msg.entry_id] || [])] };
         return { hub: { ...hubInfo.find((h) => h.entry_id === msg.entry_id), clients: 0 }, values, panel: { ...window.__panelSettings },
           notify_targets: [{ value: "none", label: "Keine Push-Benachrichtigung" }, { value: "notify.handy_familie", label: hostileOn ? HX("notify") : "notify.handy_familie" }, { value: "notify.mobile_app_pixel", label: "notify.mobile_app_pixel" }],
           protected: values.purge_exclude.map((mac) => ({ mac, name: clients.find((c) => c.mac === mac)?.name || null })),

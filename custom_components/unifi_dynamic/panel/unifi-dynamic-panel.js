@@ -2116,6 +2116,25 @@ class UnifiDynamicPanel extends HTMLElement {
     return map[key] ? this._t(map[key]) : "";
   }
 
+  // Die Schutzliste im Entwurf ist eine Kopie vom Öffnen des Dialogs.
+  // Wurde inzwischen ein Client per Push-Aktion oder Zeilenmenü geschützt,
+  // ginge er mit der ganzen Liste verloren. Deshalb den aktuellen Stand
+  // lesen und nur die im Dialog hinzugefügten und entfernten MACs anwenden.
+  // Scheitert das Lesen, gilt der Entwurf wie bisher.
+  async _mergeExcluded(st, draft) {
+    const orig = new Set(st.data.values.purge_exclude || []);
+    const wanted = new Set(draft);
+    try {
+      const fresh = await this._hass.callWS({ type: "unifi_dynamic/get_options", entry_id: st.entryId });
+      const current = new Set((fresh && fresh.values && fresh.values.purge_exclude) || []);
+      for (const mac of wanted) if (!orig.has(mac)) current.add(mac);
+      for (const mac of orig) if (!wanted.has(mac)) current.delete(mac);
+      return [...current];
+    } catch {
+      return draft;
+    }
+  }
+
   async _saveSettings() {
     const st = this._settings;
     if (!st) return;
@@ -2137,6 +2156,9 @@ class UnifiDynamicPanel extends HTMLElement {
     this._renderSettings();
     try {
       let result = null;
+      if (Array.isArray(values.purge_exclude)) {
+        values.purge_exclude = await this._mergeExcluded(st, values.purge_exclude);
+      }
       if (Object.keys(values).length) {
         result = await this._hass.callWS({
           type: "unifi_dynamic/set_options",

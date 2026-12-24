@@ -185,6 +185,26 @@ for (const mobile of [false, true]) {
   check(`[LOG-09] Dialog zu`, await ev(`return !r.querySelector("dialog.settings").open`));
   await ctx.close();
 }
+// LOG-12 (seit 2.24.0): eine gleichzeitig geschützte MAC geht beim
+// Speichern der Schutzliste nicht verloren.
+{
+  const { ctx, p, ev, click } = await setup(false, false);
+  await click(".gear-btn");
+  await p.waitForTimeout(300);
+  await click('[data-set="section"][data-id="cleanup"]');
+  const before = await ev(`return document.querySelector("unifi-dynamic-panel")._settings.draft.purge_exclude.slice()`);
+  await click('.opt-chip [data-set="unprotect"]');
+  const draft = await ev(`return document.querySelector("unifi-dynamic-panel")._settings.draft.purge_exclude.slice()`);
+  const gone = before.filter((m) => !draft.includes(m));
+  await p.evaluate(() => { window.__extraExcluded = { entry1: ["aa:bb:cc:dd:ee:99"] }; window.__setCalls = []; });
+  await click('[data-set="save"]');
+  await p.waitForTimeout(400);
+  const sent = await p.evaluate(() => window.__setCalls.at(-1)?.values?.purge_exclude || null);
+  check(`[LOG-12] gleichzeitig geschützte MAC bleibt`, sent && sent.includes("aa:bb:cc:dd:ee:99"), JSON.stringify(sent));
+  check(`[LOG-12] im Dialog entfernte MAC bleibt entfernt`, sent && gone.length === 1 && !sent.includes(gone[0]), JSON.stringify({ gone, sent }));
+  await p.evaluate(() => { window.__extraExcluded = {}; });
+  await ctx.close();
+}
 await b.close();
 console.log(ok ? "ALL PASS" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
