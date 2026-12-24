@@ -26,6 +26,13 @@ const n0 = await p.evaluate(() => { window.__listDelay = 400; return window.__ws
 const res = await ev(`const a=P._fetchClients(); const b=P._fetchClients(); const c=P._fetchClients(); return Promise.all([a,b,c]).then(()=>true)`);
 const n1 = await p.evaluate(() => { window.__listDelay = 0; return window.__wsCalls.filter((m) => m.type === "unifi_dynamic/list_clients").length; });
 check("Abruf: 3 gleichzeitige Aufrufe -> genau 2 Abfragen (laufende + eine Folge)", res === true && n1 - n0 === 2, String(n1 - n0));
+// Tabelle (seit 2.24.0): unveränderte Daten bauen die Zeilen nicht neu,
+// eine per Tastatur fokussierte Zeile behält den Fokus.
+const rowSame = await ev(`const n=r.querySelector("tbody tr[data-key]"); n.focus(); return P._fetchClients().then(()=>{ const m=r.querySelector("tbody tr[data-key]"); return m===n && r.activeElement===n; })`);
+check("Tabelle: kein Neuaufbau ohne Änderung, Fokus bleibt", rowSame);
+// Leerzustand über alle Spalten (Name, verschiebbare Spalten, Aktionen)
+const span = await ev(`const s=r.querySelector(".search input, input[type=search]"); P._search="zzzz-kein-treffer"; P._renderRows(); const td=r.querySelector("tbody tr.state-row td"); const cols=r.querySelectorAll("thead tr.head-row th").length; const out=[td?.colSpan, cols]; P._search=""; P._renderRows(); return out`);
+check("Leerzustand: colspan = Spaltenzahl", span[0] === span[1] && span[1] > 0, JSON.stringify(span));
 // Im Hintergrund kein Poll
 const before = await p.evaluate(() => window.__wsCalls.filter((m) => m.type === "unifi_dynamic/list_clients").length);
 await f.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); });

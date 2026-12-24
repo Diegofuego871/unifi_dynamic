@@ -5123,13 +5123,16 @@ class UnifiDynamicPanel extends HTMLElement {
       // Platzhalterzeilen in etwa der Breite echter Inhalte.
       const widths = { name: 150, linked: 110, ip: 95, mac: 120, essid: 70, ap_name: 90, conn: 80, ping: 60, seen_at: 90, status: 60, actions: 20 };
       const keys = ["name", ...this._colOrder, "actions"];
-      tbody.innerHTML = Array.from(
+      // Alle Schreibzugriffe auf tbody über setHtml: sonst stimmte dessen
+      // Vergleichswert nicht mehr, und unveränderte Zeilen würden nach einem
+      // Lade- oder Leerzustand nicht neu aufgebaut.
+      setHtml(tbody, Array.from(
         { length: 8 },
         () =>
           `<tr class="skeleton-row">${keys
             .map((k) => `<td class="c-${k}"><div class="skeleton" style="width:${widths[k]}px"></div></td>`)
             .join("")}</tr>`
-      ).join("");
+      ).join(""));
       foot.textContent = t("loading");
       return;
     }
@@ -5141,14 +5144,19 @@ class UnifiDynamicPanel extends HTMLElement {
     foot.textContent = t("footer")(rows.length, this._clients.length, time);
 
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr class="state-row"><td colspan="10">${esc(t("empty"))}</td></tr>`;
+      // Name, verschiebbare Spalten und Aktionen.
+      const span = this._colOrder.length + 2;
+      setHtml(tbody, `<tr class="state-row"><td colspan="${span}">${esc(t("empty"))}</td></tr>`);
       return;
     }
 
     const multiHost = this._hostCount > 1;
     const order = this._colOrder;
 
-    tbody.innerHTML = rows
+    // Nur bei geändertem Inhalt neu aufbauen (alle 10 s ein Abruf): sonst
+    // verlören Fokus und Hover jedes Mal ihre Zeile, und seg.js müsste
+    // nach jedem Neuaufbau das Layout neu messen.
+    setHtml(tbody, rows
       .map((c) => {
         const key = `${c.entry_id}|${c.mac}`;
         const kind = c.is_wired == null ? "unknown" : c.is_wired ? "eth" : "wifi";
@@ -5236,7 +5244,7 @@ class UnifiDynamicPanel extends HTMLElement {
             </td>
           </tr>`;
       })
-      .join("");
+      .join(""));
 
     this._positionOpenMenu();
   }
