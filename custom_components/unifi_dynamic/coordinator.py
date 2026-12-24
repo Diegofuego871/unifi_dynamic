@@ -341,6 +341,11 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Eine Warnung pro Störung: weitere Fehlversuche bis zum nächsten
         # Erfolg nur im Debug-Log (bei 30 s Intervall sonst 2880 pro Tag).
         self._poll_problem_logged = False
+        # Zählt jede Abfrage (Erfolg oder Fehler). Das Panel rechnet seine
+        # Kennzahlen nur neu, wenn sich der Zähler geändert hat (list_clients
+        # kommt alle 10 s, eine Abfrage höchstens alle 10 s, meist 30 s).
+        self.data_generation = 0
+        self.panel_stats_cache: dict[str, tuple[Any, dict[str, Any], dict[str, Any] | None]] = {}
         self._avail_pruned_at = 0.0
         # Die Bereinigung der Scheinunterbrüche (_drop_phantom_outages) gilt
         # nur für Daten aus 2.7.0 bis 2.11.2 und läuft genau einmal. Ohne
@@ -1102,6 +1107,7 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         getarnt werden.
         """
         self._avail_tick = time.time()
+        self.data_generation += 1
         url = f"https://{self.host}{CLIENTS_PATH.format(site=self.site)}"
         headers = {"X-API-KEY": self.api_key, "Accept": "application/json"}
 
@@ -1518,6 +1524,7 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
         self._client_cache.pop(mac, None)
         self._known_names.pop(mac, None)
+        self.panel_stats_cache.pop(mac, None)
         # Die Verknüpfung gehört zum Client: wird er gelöscht, geht sie mit.
         # Ein später neu angelegter Client wird bewusst nicht automatisch
         # wieder verknüpft.

@@ -188,6 +188,8 @@ class PingMonitor:
         self._privileged: bool | None = None
         self._unsub: Callable[[], None] | None = None
         self._listeners: list[Callable[[], None]] = []
+        # Zählt abgeschlossene Runden, siehe data_generation im Coordinator.
+        self.generation = 0
         self._running = False
         # Nach async_stop: eine noch laufende Runde zeichnet nichts mehr auf
         # und plant kein spätes Speichern auf dieselbe Datei.
@@ -305,6 +307,7 @@ class PingMonitor:
             if self._stopped:
                 return
             self._record(targets, results, now)
+            self.generation += 1
             changed = self._update_entities(now)
         finally:
             self._running = False

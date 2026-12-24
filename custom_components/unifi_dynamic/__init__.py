@@ -921,9 +921,7 @@ def _ws_list_clients(
                     "excluded": row["mac"] in excluded,
                     "device_id": device.id if device is not None else None,
                     "linked_device": linked,
-                    "ping": _ping_row(coordinator, row["mac"]),
-                    # Kachelwerte der Geräteansicht (letzte 24 Stunden).
-                    "stats": _stats_row(coordinator, row["mac"]),
+                    **_cached_rows(coordinator, row["mac"]),
                 }
             )
 
@@ -1032,6 +1030,28 @@ def _hub_summary(coordinator: UnifiDynamicCoordinator) -> dict[str, Any]:
         "clients": coordinator.client_count,
         "ping": coordinator.ping.status if coordinator.ping is not None else "disabled",
     }
+
+
+def _cached_rows(coordinator: UnifiDynamicCoordinator, mac: str) -> dict[str, Any]:
+    """
+    Ping und Kachelwerte (letzte 24 Stunden) für list_clients.
+
+    Neu gerechnet wird nur nach einer neuen Abfrage oder Ping-Runde: das
+    Panel fragt alle 10 s, jedes offene Panel einzeln, und die Werte bauen
+    pro Client die Historie neu auf. Zwischen zwei Abfragen verschiebt sich
+    nur das gleitende 24-Stunden-Fenster um Sekunden.
+    """
+    monitor = coordinator.ping
+    key = (
+        coordinator.data_generation,
+        monitor.generation if monitor is not None else None,
+        monitor.status if monitor is not None else None,
+    )
+    cached = coordinator.panel_stats_cache.get(mac)
+    if cached is None or cached[0] != key:
+        cached = (key, _stats_row(coordinator, mac), _ping_row(coordinator, mac))
+        coordinator.panel_stats_cache[mac] = cached
+    return {"ping": cached[2], "stats": cached[1]}
 
 
 def _stats_row(coordinator: UnifiDynamicCoordinator, mac: str) -> dict[str, Any]:
