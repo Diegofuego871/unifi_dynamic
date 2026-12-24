@@ -119,6 +119,12 @@ def preferred_client_name(data: dict[str, Any], mac: str) -> str:
 # zu. Das Flag wird einmalig zur Ladezeit geprüft, nicht bei jedem Aufruf.
 _HAS_DEVICE_BY_IDENTIFIER: Final = hasattr(dr.DeviceRegistry, "async_get_device_by_identifier")
 
+# Ausfallzustand je Entry über einen Reload hinweg (nicht über einen Neustart:
+# die anhaltende Meldung überlebt ihn ebenfalls nicht). Wert: offline_since.
+# Ohne ihn begänne ein neu geladener Coordinator mit "online", gäbe nach der
+# Rückkehr des Controllers keine Entwarnung, und die Meldung bliebe stehen.
+OFFLINE_STATE_KEY: Final = f"{DOMAIN}_offline_state"
+
 
 def get_client_device(
     dev_reg: dr.DeviceRegistry, entry_id: str, mac: str
@@ -273,8 +279,9 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Aufeinanderfolgende fehlgeschlagene Abfragen. Grundlage der
         # Ausfallerkennung: siehe _register_failure.
         self._failures = 0
-        self._offline = False
-        self._offline_since: float | None = None
+        offline_state: dict[str, float | None] = hass.data.get(OFFLINE_STATE_KEY, {})
+        self._offline = entry.entry_id in offline_state
+        self._offline_since: float | None = offline_state.get(entry.entry_id)
         self._contact_callback: (
             Callable[[bool, float | None, int], Awaitable[None]] | None
         ) = None
@@ -806,6 +813,9 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
         self._offline = True
         self._offline_since = self._anchor
+        self.hass.data.setdefault(OFFLINE_STATE_KEY, {})[
+            self.entry.entry_id
+        ] = self._offline_since
         # Ohne Controller ist der Zustand der Clients unbekannt; der Controller
         # selbst gilt ab dem letzten erfolgreichen Poll als nicht erreichbar.
         at = max(self._anchor or 0.0, self._started_at)
@@ -832,6 +842,7 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             return
 
         self._offline = False
+        self.hass.data.get(OFFLINE_STATE_KEY, {}).pop(self.entry.entry_id, None)
         outage = (
             None
             if self._offline_since is None

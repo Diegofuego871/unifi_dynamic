@@ -5,12 +5,18 @@ Mehrere Hubs, fehlgeschlagenes Setup und Reload während eines Ausfalls
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
+from homeassistant.components import persistent_notification as pn
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.unifi_dynamic.const import DOMAIN
 
@@ -106,3 +112,34 @@ async def test_failed_setup_does_not_leave_coordinator(hass, aioclient_mock):
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.entry_id not in hass.data.get(DOMAIN, {})
+
+
+async def test_reload_during_outage_clears_offline_notification(
+    hass, aioclient_mock, freezer
+):
+    """LOG-03: Nach einem Reload im Ausfall verschwindet die Offline-Meldung."""
+    host = "10.0.0.1"
+    _mock(aioclient_mock, host, [CLIENT])
+    entry = await _setup(
+        hass, host, offline_after_failures=2, persistent_controller_offline=True
+    )
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        f"https://{host}/proxy/network/api/s/default/stat/sta", status=500, text="x"
+    )
+    for _ in range(3):
+        freezer.tick(timedelta(seconds=30))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+    nid = f"{DOMAIN}_controller_{entry.entry_id}"
+    assert nid in pn._async_get_or_create_notifications(hass)
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    aioclient_mock.clear_requests()
+    _mock(aioclient_mock, host, [CLIENT])
+    freezer.tick(timedelta(seconds=30))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+
+    assert nid not in pn._async_get_or_create_notifications(hass)

@@ -8,13 +8,15 @@ tree = ast.parse(src)
 cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "UnifiDynamicCoordinator")
 names = {"_avail_append","_avail_mark_all","_avail_record","_avail_prune","availability","_register_failure","_drop_phantom_outages","_update_reported","reported_seen_at","reported_rssi"}
 import logging
-ns = {"OFFLINE_AFTER_SECONDS": 60, "LAST_SEEN_STEP_SECONDS": 300, "FIELD_SEEN_AT": "_seen_at", "as_epoch_seconds": (lambda v: float(v) if isinstance(v,(int,float)) else None), "_get_int_option": lambda e,k,d: 3, "CONF_OFFLINE_AFTER_FAILURES": "x", "DEFAULT_OFFLINE_AFTER_FAILURES": 3, "_LOGGER": logging.getLogger("t"), "callback": lambda f: f, "time": time, "AVAIL_KEEP_DAYS": 31, "AVAIL_CONTROLLER": "controller", "Any": object}
+ns = {"OFFLINE_AFTER_SECONDS": 60, "LAST_SEEN_STEP_SECONDS": 300, "FIELD_SEEN_AT": "_seen_at", "as_epoch_seconds": (lambda v: float(v) if isinstance(v,(int,float)) else None), "_get_int_option": lambda e,k,d: 3, "CONF_OFFLINE_AFTER_FAILURES": "x", "DEFAULT_OFFLINE_AFTER_FAILURES": 3, "_LOGGER": logging.getLogger("t"), "callback": lambda f: f, "time": time, "AVAIL_KEEP_DAYS": 31, "AVAIL_CONTROLLER": "controller", "Any": object, "OFFLINE_STATE_KEY": "offline_state"}
 lines = src.splitlines()
 code = "class C:\n" + "\n".join("\n".join(lines[f.lineno-1:f.end_lineno]) for f in cls.body if isinstance(f, ast.FunctionDef) and f.name in names)
 exec(code, ns)
 C = ns["C"]
+from types import SimpleNamespace
 class T(C):
     offline_after = 60
+    hass = SimpleNamespace(data={})
     def __init__(s):
         s._avail = {}; s._client_cache = {}; s._avail_pruned_at = 0; s.saves = 0; s.on = {}; s.seen = {}; s._reported = {}; s._anchor = None
     def is_client_online(s, m): raise AssertionError("_avail_record darf is_client_online nicht nutzen")
@@ -79,12 +81,12 @@ check("Prune behält Controller", "controller" in t3._avail and "a" not in t3._a
 # danach schlagen drei Abfragen fehl -> Ausfall ab 5000, nicht ab 1000.
 t4 = T(); t4._client_cache = {}; t4._avail = {"controller": [[0.0, 1]]}
 t4._anchor = 1000.0; t4._started_at = 5000.0; t4._failures = 0; t4._offline = False
-t4.entry = None; t4.host = "h"; t4._fire_contact_callback = lambda *a: None
+t4.entry = SimpleNamespace(entry_id="e4"); t4.host = "h"; t4._fire_contact_callback = lambda *a: None
 for _ in range(3): t4._register_failure("Timeout")
 check("Controller-Ausfall nach Neustart beginnt bei HA-Start", t4._avail["controller"][-1] == [5000.0, 0], t4._avail)
 t5 = T(); t5._client_cache = {}; t5._avail = {"controller": [[0.0, 1]]}
 t5._anchor = 8000.0; t5._started_at = 5000.0; t5._failures = 0; t5._offline = False
-t5.entry = None; t5.host = "h"; t5._fire_contact_callback = lambda *a: None
+t5.entry = SimpleNamespace(entry_id="e5"); t5.host = "h"; t5._fire_contact_callback = lambda *a: None
 for _ in range(3): t5._register_failure("Timeout")
 check("Ausfall im laufenden Betrieb ab letztem Poll", t5._avail["controller"][-1] == [8000.0, 0], t5._avail)
 # 2.16.0: Last seen / RSSI für Entitäten in 5-Minuten-Schritten, offline exakt

@@ -95,6 +95,7 @@ from .const import (
     WS_TYPE_UNEXCLUDE_CLIENT,
 )
 from .coordinator import (
+    OFFLINE_STATE_KEY,
     PurgeResult,
     UnifiDynamicCoordinator,
     client_slug,
@@ -281,6 +282,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     sind hier also noch auffindbar.
     """
     statistics_cleanup.async_clear_entry_statistics(hass, entry.entry_id)
+    hass.data.get(OFFLINE_STATE_KEY, {}).pop(entry.entry_id, None)
 
 
 @callback
