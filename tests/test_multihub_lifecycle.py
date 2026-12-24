@@ -261,3 +261,49 @@ async def test_phantom_cleanup_still_runs_for_old_data(hass, aioclient_mock, has
     coordinator = hass.data[DOMAIN][entry.entry_id]
     assert [now - 3600, 0] not in coordinator._avail[MAC]
     assert coordinator._avail_to_save()["phantom_cleaned"] is True
+
+
+STORE_SUFFIXES = ("cache", "availability", "signal", "ping")
+
+
+async def test_removing_hub_deletes_its_stores(hass, aioclient_mock, hass_storage):
+    """LOG-08: Beim Entfernen eines Hubs verschwinden seine vier Store-Dateien."""
+    _mock(aioclient_mock, "10.0.0.1", [CLIENT])
+    entry = await _setup(hass, "10.0.0.1")
+    for suffix in STORE_SUFFIXES:
+        key = f"{DOMAIN}_{entry.entry_id}_{suffix}"
+        hass_storage[key] = {"version": 1, "key": key, "data": {}}
+    other_key = f"{DOMAIN}_other_cache"
+    hass_storage[other_key] = {"version": 1, "key": other_key, "data": {}}
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+
+    for suffix in STORE_SUFFIXES:
+        assert f"{DOMAIN}_{entry.entry_id}_{suffix}" not in hass_storage
+    assert other_key in hass_storage
+
+
+async def test_panel_removed_with_last_hub_only(hass, aioclient_mock):
+    """LOG-07: Das Panel verschwindet erst mit dem letzten Hub."""
+    from custom_components.unifi_dynamic.const import DATA_PANEL_REGISTERED, PANEL_URL_PATH
+
+    _mock(aioclient_mock, "10.0.0.1", [CLIENT])
+    _mock(aioclient_mock, "10.0.0.2", [CLIENT])
+    a = await _setup(hass, "10.0.0.1")
+    b = await _setup(hass, "10.0.0.2")
+    assert DATA_PANEL_REGISTERED in hass.data
+
+    with patch(
+        "custom_components.unifi_dynamic.frontend.async_remove_panel"
+    ) as remove_panel:
+        await hass.config_entries.async_remove(a.entry_id)
+        await hass.async_block_till_done()
+        remove_panel.assert_not_called()
+        assert DATA_PANEL_REGISTERED in hass.data
+
+        await hass.config_entries.async_remove(b.entry_id)
+        await hass.async_block_till_done()
+        remove_panel.assert_called_once()
+        assert remove_panel.call_args.args[1] == PANEL_URL_PATH
+    assert DATA_PANEL_REGISTERED not in hass.data

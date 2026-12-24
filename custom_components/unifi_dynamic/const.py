@@ -47,6 +47,7 @@ STORE_DEVICE_LINKS = "device_links"
 
 # Verfügbarkeitsprotokoll für den Zeitstrahl im Panel: eigene Datei, damit
 # der häufig geschriebene Client-Cache nicht mitwächst.
+CACHE_STORE_SUFFIX = "cache"
 AVAIL_STORE_SUFFIX = "availability"
 AVAIL_KEEP_DAYS = 31
 # Schlüssel des Controllers im Verfügbarkeitsprotokoll (neben den Client-MACs).

@@ -30,10 +30,22 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_time_change
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import connection as conn_api, options_api, ping as ping_mod, statistics_cleanup, update_check
+from . import (
+    connection as conn_api,
+    options_api,
+    ping as ping_mod,
+    signal_log,
+    statistics_cleanup,
+    update_check,
+)
 from .const import (
+    AVAIL_STORE_SUFFIX,
+    CACHE_STORE_SUFFIX,
+    PING_STORE_SUFFIX,
+    STORAGE_VERSION,
     ACTION_EXCLUDE,
     CONF_API_KEY,
     CONF_HOST,
@@ -278,13 +290,39 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
-    Hub wird entfernt: Langzeitstatistiken seiner Sensoren löschen.
+    Hub wird entfernt: Langzeitstatistiken, Store-Dateien und mit dem
+    letzten Hub auch das Panel entfernen.
 
     Läuft, bevor Home Assistant die Registry-Einträge löscht, die Entitäten
     sind hier also noch auffindbar.
     """
     statistics_cleanup.async_clear_entry_statistics(hass, entry.entry_id)
     hass.data.get(OFFLINE_STATE_KEY, {}).pop(entry.entry_id, None)
+
+    # Die Dateien tragen die Entry-ID im Namen. Ein neu angelegter Hub
+    # bekommt eine neue ID und läse sie nie wieder.
+    for suffix in (CACHE_STORE_SUFFIX, AVAIL_STORE_SUFFIX, signal_log.STORE_SUFFIX, PING_STORE_SUFFIX):
+        store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_{suffix}"
+        )
+        try:
+            await store.async_remove()
+        except OSError as err:
+            _LOGGER.warning("Store %s konnte nicht gelöscht werden: %s", suffix, err)
+
+    # Bewusst erst beim Entfernen, nicht beim Entladen: ein Reload des
+    # einzigen Hubs (etwa nach einer Änderung in den Einstellungen) nähme
+    # sonst das gerade offene Panel weg.
+    others = [
+        other
+        for other in hass.config_entries.async_entries(DOMAIN)
+        if other.entry_id != entry.entry_id
+    ]
+    if not others and hass.data.pop(DATA_PANEL_REGISTERED, None):
+        try:
+            frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+        except Exception as err:  # noqa: BLE001 - Panel ist bestmöglich
+            _LOGGER.debug("Panel konnte nicht entfernt werden: %s", err)
 
 
 @callback

@@ -46,6 +46,7 @@ from .const import (
     AVAIL_KEEP_DAYS,
     AVAIL_SAVE_DELAY,
     AVAIL_STORE_SUFFIX,
+    CACHE_STORE_SUFFIX,
     DOMAIN,
     DOWNTIME_GRACE_SECONDS,
     FIELD_AP_NAME,
@@ -319,7 +320,7 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
         # Eigene Storage-Datei pro Config-Entry (mehrere UniFi-Hosts möglich).
         self._store: Store[dict[str, Any]] = Store(
-            hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_cache"
+            hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_{CACHE_STORE_SUFFIX}"
         )
         self._saver = PeriodicSaver(self._store, self._data_to_save, STORAGE_SAVE_DELAY)
 
