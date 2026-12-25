@@ -748,6 +748,38 @@ Access point names come from `/stat/device`. That list is fetched far less
 often than the client list and kept in the cache. If the request fails, the
 sensors show the access point's MAC instead.
 
+### Failed polls and the error log
+
+If a poll of the controller fails, the integration keeps the last known
+values (no entity turns unavailable). Since 2.25.0:
+
+- **One retry for short server errors:** after HTTP 500, 502, 503 or 504
+  the request is repeated once after 2 seconds (a `Retry-After` of up to
+  10 seconds is respected; a longer one means no retry). Both attempts
+  together count as one failed poll for "Considered down after (polls)".
+  No retry after a timeout, 401, 403 or 429. The retry only bridges such
+  errors; their cause lies in the controller.
+- **Log:** a single failure that recovers at once only appears in the
+  debug log. From the third failed poll in a row there is one warning
+  with endpoint, status, response time and the cleaned error text, and
+  after the recovery one info line with duration and number of failed
+  polls. A rejected API key (401/403) is still reported at once.
+- **Error log:** every failed request to `stat/sta` (client list) and
+  `stat/device` (access point names) is kept per hub in a file of its own:
+  time, endpoint (path only), attempt, kind (`http`, `timeout`,
+  `network`, `invalid_json`), status or exception, response time,
+  `Content-Type`, `Retry-After` and `Server` headers, the error text
+  (HTML error pages without CSS and scripts, 500 characters), the number
+  of the failed poll in a row and the seconds since the last success.
+  In addition hourly counters per endpoint: requests, errors by kind,
+  mean and maximum response time. At most 500 entries and 14 days of
+  counters. Never stored: API key, host, request headers, cookies, the
+  content of successful responses.
+- **Download:** Settings → Devices & services → UniFi Dynamic Clients →
+  ⋮ → *Download diagnostics* contains version, polling interval, the error
+  log and the counters. API key, host, MAC and IP addresses and client
+  names are replaced, in free texts too.
+
 ## Development and tests
 
 The tests live under `tests/` and run on every push as a GitHub Action

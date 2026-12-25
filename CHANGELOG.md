@@ -5,6 +5,51 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.25.0] - 2026-12-25
+
+### Added
+
+- **Error log for controller polls.** Every failed request to `stat/sta`
+  (client list) and `stat/device` (access point names) is kept per hub:
+  time, endpoint (path only), attempt, kind (`http`, `timeout`, `network`,
+  `invalid_json`), status or exception, response time, `Content-Type`,
+  `Retry-After` and `Server` headers, the cleaned error text (HTML error
+  pages without CSS and scripts, 500 characters), the number of the failed
+  poll in a row and the seconds since the last success. Plus hourly
+  counters per endpoint (requests, errors by kind, mean and maximum
+  response time). Limits: 500 entries, 14 days. Never stored: API key,
+  host, request headers, cookies, content of successful responses.
+- **Diagnostics download** (Settings → Devices & services → ⋮ → Download
+  diagnostics) with version, polling settings, connection state, the error
+  log and the counters. API key, host, MAC and IP addresses and client
+  names are replaced, in free texts too.
+
+### Changed
+
+- **One retry for short server errors.** After HTTP 500, 502, 503 or 504
+  the request is repeated once after 2 seconds (`Retry-After` up to 10
+  seconds is respected, a longer one means no retry). Both attempts count
+  as one failed poll for "Considered down after (polls)". No retry after a
+  timeout, 401, 403 or 429. This bridges such errors; it does not fix their
+  cause in the controller.
+- **Log:** a failure that recovers at once only goes to the debug log. From
+  the third failed poll in a row one warning with endpoint, status,
+  response time and the cleaned error text, after the recovery one info
+  line with duration and number of failed polls. A rejected API key is
+  still reported at once.
+
+### Fixed
+
+- **German texts for the update check were rejected by Home Assistant**
+  ("Validation of translation placeholders ... failed") because German and
+  English used different placeholders. All languages now use `{store}`.
+
+### Tests
+
+- New: `test_api_log.py` (retry, log rules, error log, limits, restart),
+  `test_diagnostics.py` (nothing secret or personal in the export), a check
+  that all translations use the same placeholders.
+
 ## [2.24.0] - 2026-12-24
 
 ### Breaking
@@ -2099,6 +2144,7 @@ First version published on GitHub.
 - SSID and access point sensors only for clients ever seen on wireless.
   Existing entities of wired-only clients are cleaned up at startup.
 
+[2.25.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.25.0
 [2.24.0]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.24.0
 [2.23.2]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.2
 [2.23.1]: https://github.com/Diegofuego871/unifi_dynamic/releases/tag/v2.23.1

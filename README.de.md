@@ -785,6 +785,39 @@ Die Namen der Access Points stammen aus `/stat/device`. Diese Liste wird
 deutlich seltener geholt als die Clientliste und im Cache gehalten. Schlägt
 der Abruf fehl, zeigen die Sensoren die MAC des Access Points.
 
+### Fehlgeschlagene Abfragen und Fehlerprotokoll
+
+Scheitert eine Abfrage des Controllers, behält die Integration die zuletzt
+bekannten Werte (keine Entität wird unavailable). Seit 2.25.0:
+
+- **Eine Wiederholung bei kurzen Serverfehlern:** Nach HTTP 500, 502, 503
+  oder 504 wird die Anfrage nach 2 Sekunden einmal wiederholt (ein
+  `Retry-After` bis 10 Sekunden wird beachtet, ein längeres heisst: keine
+  Wiederholung). Beide Versuche zusammen zählen als ein Fehlversuch für
+  "Als ausgefallen nach (Abfragen)". Keine Wiederholung nach Timeout, 401, 403
+  oder 429. Die Wiederholung überbrückt solche Fehler nur, die Ursache
+  liegt im Controller.
+- **Log:** Ein einzelner Fehler, der sich sofort erholt, steht nur im
+  Debug-Log. Ab dem dritten Fehlversuch in Folge gibt es eine Warnung mit
+  Endpunkt, Status, Antwortzeit und bereinigtem Fehlertext, nach der
+  Erholung eine Info-Zeile mit Dauer und Zahl der Fehlversuche. Ein
+  abgelehnter API-Key (401/403) wird weiterhin sofort gemeldet.
+- **Fehlerprotokoll:** Jede fehlgeschlagene Anfrage an `stat/sta`
+  (Clientliste) und `stat/device` (Namen der Access Points) wird pro Hub in
+  einer eigenen Datei festgehalten: Zeitpunkt, Endpunkt (nur Pfad),
+  Versuch, Art (`http`, `timeout`, `network`, `invalid_json`), Status oder
+  Exception, Antwortzeit, die Header `Content-Type`, `Retry-After` und
+  `Server`, der Fehlertext (HTML-Fehlerseiten ohne CSS und Skripte, 500
+  Zeichen), die Nummer des Fehlversuchs in Folge und die Sekunden seit dem
+  letzten Erfolg. Dazu Zähler pro Stunde und Endpunkt: Anfragen, Fehler
+  nach Art, mittlere und maximale Antwortzeit. Höchstens 500 Einträge und
+  14 Tage Zähler. Nie gespeichert: API-Key, Host, Request-Header, Cookies,
+  Inhalte erfolgreicher Antworten.
+- **Herunterladen:** Einstellungen → Geräte & Dienste → UniFi Dynamic
+  Clients → ⋮ → *Diagnosedaten herunterladen* enthält Version,
+  Abfrageintervall, Fehlerprotokoll und Zähler. API-Key, Host, MAC- und
+  IP-Adressen und Client-Namen sind ersetzt, auch in Freitexten.
+
 ## Entwicklung und Tests
 
 Die Tests liegen unter `tests/` und laufen bei jedem Push als GitHub Action
