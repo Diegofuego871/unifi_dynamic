@@ -269,12 +269,19 @@ def store_kind(hass: HomeAssistant) -> str:
 @callback
 def store_placeholders(hass: HomeAssistant) -> dict[str, str]:
     """
-    Platzhalter für Texte über den Katalog, je Sprache mit Artikel, weil
-    Platzhalter nicht übersetzt werden ("über den Marketplace" / "über HACS").
+    Platzhalter für Texte über den Katalog, mit Artikel ("über den
+    Marketplace" / "via the Marketplace").
+
+    Ein Platzhalter für alle Sprachen: Home Assistant verlangt in jeder
+    Übersetzung dieselben Platzhalter wie in strings.json, sonst verwirft
+    es die Übersetzung. Platzhalter werden nicht übersetzt, deshalb wird
+    der Wert nach der Sprache der Instanz gewählt (hass.config.language).
     """
     if store_kind(hass) == "hacs":
-        return {"store_de": "HACS", "store_en": "HACS"}
-    return {"store_de": "den Marketplace", "store_en": "the Marketplace"}
+        return {"store": "HACS"}
+    lang = str(hass.config.language or "").lower()
+    german = lang == "de" or lang.startswith("de-")
+    return {"store": "den Marketplace" if german else "the Marketplace"}
 
 
 @callback

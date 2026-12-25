@@ -79,3 +79,29 @@ def test_manifest_keys_sorted_like_hassfest() -> None:
     keys = list(_load("manifest.json"))
     assert keys[:2] == ["domain", "name"]
     assert keys[2:] == sorted(keys[2:]), f"Schlüssel nicht sortiert: {keys}"
+
+
+def _values(data: dict, prefix: str = "") -> dict[str, str]:
+    out: dict[str, str] = {}
+    for key, value in data.items():
+        if isinstance(value, dict):
+            out.update(_values(value, f"{prefix}{key}."))
+        else:
+            out[f"{prefix}{key}"] = str(value)
+    return out
+
+
+def test_placeholders_identical_in_all_languages() -> None:
+    """
+    Home Assistant prüft, dass jede Übersetzung dieselben Platzhalter nutzt
+    wie strings.json ("Validation of translation placeholders ... failed").
+    """
+    files = {name: _values(_load(name)) for name in ("strings.json", "translations/en.json", "translations/de.json")}
+    base = files["strings.json"]
+    placeholder = re.compile(r"\{(\w+)\}")
+    wrong = []
+    for name, values in files.items():
+        for key, text in values.items():
+            if sorted(placeholder.findall(text)) != sorted(placeholder.findall(base.get(key, ""))):
+                wrong.append(f"{name}: {key}")
+    assert wrong == []

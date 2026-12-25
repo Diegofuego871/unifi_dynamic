@@ -36,11 +36,15 @@ async def test_without_entity_the_version_decides(hass: HomeAssistant) -> None:
     a, b = _version(2026, 10)
     with a, b:
         assert update_check.store_kind(hass) == "hacs"
-        assert update_check.store_placeholders(hass) == {"store_de": "HACS", "store_en": "HACS"}
+        assert update_check.store_placeholders(hass) == {"store": "HACS"}
     a, b = _version(2026, 11)
     with a, b:
         assert update_check.store_kind(hass) == "marketplace"
-        assert update_check.store_placeholders(hass) == {"store_de": "den Marketplace", "store_en": "the Marketplace"}
+        # Ein Platzhalter für alle Sprachen, Wert nach der Sprache der Instanz.
+        hass.config.language = "de"
+        assert update_check.store_placeholders(hass) == {"store": "den Marketplace"}
+        hass.config.language = "en"
+        assert update_check.store_placeholders(hass) == {"store": "the Marketplace"}
 
 
 async def test_platform_of_the_update_entity_decides(hass: HomeAssistant) -> None:
@@ -70,7 +74,7 @@ async def test_options_flow_passes_the_placeholders(hass: HomeAssistant, aioclie
     entry = await _setup(hass)
     _add_update_entity(hass, "hacs")
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["description_placeholders"] == {"store_de": "HACS", "store_en": "HACS"}
+    assert result["description_placeholders"] == {"store": "HACS"}
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -85,5 +89,6 @@ async def test_repair_issue_gets_the_placeholders(hass: HomeAssistant) -> None:
         await update_check.async_refresh_issue(hass, {"latest": "9.9.9", "release_url": None})
     assert len(created) == 1
     placeholders = created[0]["translation_placeholders"]
-    assert placeholders["store_en"] == "the Marketplace" and placeholders["store_de"] == "den Marketplace"
+    # Testinstanz ist englisch (hass.config.language "en").
+    assert placeholders["store"] == "the Marketplace"
     assert placeholders["installed"] == "1.0.0" and placeholders["latest"] == "9.9.9"
