@@ -36,6 +36,15 @@ def no_early_update_check(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_retry_delay(monkeypatch):
+    """Die Wiederholung nach einem Serverfehler wartet in Tests nicht."""
+    from custom_components.unifi_dynamic import coordinator
+
+    monkeypatch.setattr(coordinator, "RETRY_DELAY_SECONDS", 0.0, raising=False)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def skip_frontend(hass):
     """
     Das Frontend gilt als geladen: das Testpaket bringt das

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from email.utils import parsedate_to_datetime
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -21,6 +22,15 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import slugify
 
 from . import statistics_cleanup
+from .api_log import (
+    KIND_HTTP,
+    KIND_INVALID_JSON,
+    KIND_NETWORK,
+    KIND_TIMEOUT,
+    ApiLog,
+    ApiResult,
+    clean_text,
+)
 from .signal_log import SignalLog
 from .storage_util import PeriodicSaver
 from .const import (
@@ -71,6 +81,33 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 REQUEST_TIMEOUT = ClientTimeout(total=REQUEST_TIMEOUT_SECONDS)
+
+# Kurze Serverfehler (seit 2.25.0): eine Wiederholung nach RETRY_DELAY_SECONDS.
+# Ein Retry-After bis RETRY_AFTER_MAX_SECONDS wird beachtet, ein längeres
+# heisst: nicht wiederholen. Keine Wiederholung bei Timeout, 401, 403, 429.
+RETRY_STATUSES: Final = frozenset({500, 502, 503, 504})
+RETRY_DELAY_SECONDS = 2.0
+RETRY_AFTER_MAX_SECONDS = 10.0
+# Erst ab diesem Fehlversuch in Folge eine Warnung im Log; ein einzelner
+# Aussetzer, der sich sofort erholt, steht nur im Fehlerprotokoll.
+WARN_AFTER_FAILURES: Final = 3
+
+
+def retry_delay(retry_after: str | None) -> float | None:
+    """Wartezeit vor der Wiederholung, None = nicht wiederholen."""
+    if not retry_after:
+        return RETRY_DELAY_SECONDS
+    value = retry_after.strip()
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            seconds = parsedate_to_datetime(value).timestamp() - time.time()
+        except (TypeError, ValueError, IndexError, OverflowError):
+            return RETRY_DELAY_SECONDS
+    if seconds > RETRY_AFTER_MAX_SECONDS:
+        return None
+    return max(seconds, 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -323,6 +360,10 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self.ping: Any = None
         # Verlauf der WLAN-Signalstärke (eigene Datei).
         self.signal = SignalLog(hass, entry.entry_id)
+        self.api_log = ApiLog(hass, entry.entry_id)
+        # Letzter Erfolg je Endpunkt (für "Sekunden seit dem letzten Erfolg").
+        self._api_last_ok: dict[str, float] = {}
+        self._ap_failures = 0
         self._new_client_callback: (
             Callable[[list[tuple[str, dict[str, Any]]]], Awaitable[None]] | None
         ) = None
@@ -347,9 +388,12 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # Controller lehnt den API-Key ab (HTTP 401/403): Panel zeigt das an,
         # HA startet einmalig "Erneut authentifizieren".
         self._auth_failed = False
-        # Eine Warnung pro Störung: weitere Fehlversuche bis zum nächsten
-        # Erfolg nur im Debug-Log (bei 30 s Intervall sonst 2880 pro Tag).
-        self._poll_problem_logged = False
+        # Eine Warnung pro Störung, erst ab WARN_AFTER_FAILURES Fehlversuchen
+        # in Folge; weitere bis zum nächsten Erfolg nur im Debug-Log (bei
+        # 30 s Intervall sonst 2880 pro Tag). Danach eine Info zur Erholung.
+        self._poll_warned = False
+        self._auth_warned = False
+        self._failure_started_at: float | None = None
         # Zählt jede Abfrage (Erfolg oder Fehler). Das Panel rechnet seine
         # Kennzahlen nur neu, wenn sich der Zähler geändert hat (list_clients
         # kommt alle 10 s, eine Abfrage höchstens alle 10 s, meist 30 s).
@@ -407,6 +451,10 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             await self.signal.async_save()
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("WLAN-Verlauf konnte nicht gespeichert werden: %s", err)
+        try:
+            await self.api_log.async_save()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Fehlerprotokoll konnte nicht gespeichert werden: %s", err)
 
     # -- Verfügbarkeitsprotokoll ----------------------------------------------
 
@@ -625,6 +673,10 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         """
         await self._async_load_availability()
         try:
+            await self.api_log.async_load()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Fehlerprotokoll konnte nicht geladen werden: %s", err)
+        try:
             await self.signal.async_load()
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("WLAN-Verlauf konnte nicht geladen werden: %s", err)
@@ -835,13 +887,115 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         """True, solange der Controller den API-Key ablehnt."""
         return self._auth_failed
 
-    def _log_poll_problem(self, msg: str, *args: Any) -> None:
-        """Erster Fehlversuch einer Störung als Warnung, weitere als Debug."""
-        if self._poll_problem_logged:
-            _LOGGER.debug(msg, *args)
+    # -- Anfragen an den Controller -------------------------------------------
+
+    async def _api_get(self, path: str) -> ApiResult:
+        """
+        Eine GET-Anfrage, Ergebnis ohne Exception.
+
+        Gemessen wird die Zeit bis zur vollständigen Antwort. Bei Fehlern
+        werden nur Status, Art, Antwortzeit, einige Antwort-Header und der
+        Fehlertext festgehalten, nie Request-Header oder der API-Key.
+        """
+        url = f"https://{self.host}{path}"
+        headers = {"X-API-KEY": self.api_key, "Accept": "application/json"}
+        result = ApiResult(ok=False, endpoint=path)
+        start = time.monotonic()
+        try:
+            async with self.session.get(url, headers=headers, timeout=REQUEST_TIMEOUT) as resp:
+                result.status = resp.status
+                result.content_type = resp.headers.get("Content-Type")
+                result.retry_after = resp.headers.get("Retry-After")
+                result.server = resp.headers.get("Server")
+                if resp.status >= 400:
+                    result.kind = KIND_HTTP
+                    result.text = await resp.text()
+                else:
+                    result.payload = await resp.json(content_type=None)
+                    result.ok = True
+        except asyncio.TimeoutError as err:
+            result.kind, result.exc = KIND_TIMEOUT, type(err).__name__
+        except ClientError as err:
+            result.kind, result.exc, result.text = KIND_NETWORK, type(err).__name__, str(err)
+        except ValueError as err:
+            result.kind, result.exc, result.text = KIND_INVALID_JSON, type(err).__name__, str(err)
+        result.ms = (time.monotonic() - start) * 1000
+        return result
+
+    async def _api_request(self, path: str, attempt: int, failures_in_row: int) -> ApiResult:
+        """Anfrage stellen und ins Fehlerprotokoll schreiben (Erfolge nur zählen)."""
+        result = await self._api_get(path)
+        now = time.time()
+        last_ok = self._api_last_ok.get(path)
+        self.api_log.record(
+            result,
+            attempt=attempt,
+            failures_in_row=failures_in_row if not result.ok else 0,
+            since_success=None if last_ok is None else now - last_ok,
+            now=now,
+        )
+        if result.ok:
+            self._api_last_ok[path] = now
+        else:
+            _LOGGER.debug(
+                "UniFi API %s Versuch %s fehlgeschlagen: %s %s nach %.0f ms",
+                path,
+                attempt,
+                result.kind,
+                result.status or result.exc,
+                result.ms,
+            )
+        return result
+
+    @staticmethod
+    def _describe(result: ApiResult) -> str:
+        if result.kind == KIND_HTTP:
+            return f"HTTP {result.status}"
+        if result.kind == KIND_TIMEOUT:
+            return "Timeout"
+        if result.kind == KIND_INVALID_JSON:
+            return "ungültiges JSON"
+        return f"Netzwerkfehler ({result.exc})"
+
+    def _log_poll_failure(self, result: ApiResult, failures_in_row: int) -> None:
+        """
+        Warnung erst ab dem WARN_AFTER_FAILURES-ten Fehlversuch in Folge,
+        einmal pro Störung; davor und danach nur Debug.
+        """
+        if failures_in_row == 1:
+            self._failure_started_at = time.time()
+        if self._poll_warned or failures_in_row < WARN_AFTER_FAILURES:
             return
-        self._poll_problem_logged = True
-        _LOGGER.warning(msg, *args)
+        self._poll_warned = True
+        _LOGGER.warning(
+            "UniFi API %s: %s, %s. Abfrage in Folge fehlgeschlagen (Antwort nach "
+            "%.0f ms), verwende bestehenden Cache weiter: %s",
+            result.endpoint,
+            self._describe(result),
+            failures_in_row,
+            result.ms,
+            clean_text(result.text, result.content_type) or "-",
+        )
+
+    def _log_poll_recovered(self, was_offline: bool, failures: int) -> None:
+        """Info zur Erholung, wenn vorher gewarnt wurde."""
+        started = self._failure_started_at
+        self._failure_started_at = None
+        self._auth_warned = False
+        if not self._poll_warned:
+            return
+        self._poll_warned = False
+        # War der Controller schon als ausgefallen gemeldet, schreibt
+        # _register_success die Erholung selbst ins Log.
+        if was_offline:
+            return
+        _LOGGER.info(
+            "UniFi API %s antwortet wieder, nach %.0f s und %s fehlgeschlagenen "
+            "Abfragen",
+            CLIENTS_PATH.format(site=self.site),
+            0.0 if started is None else time.time() - started,
+            failures,
+        )
 
     def _register_failure(self, reason: str) -> None:
         """
@@ -1117,54 +1271,43 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         """
         self._avail_tick = time.time()
         self.data_generation += 1
-        url = f"https://{self.host}{CLIENTS_PATH.format(site=self.site)}"
-        headers = {"X-API-KEY": self.api_key, "Accept": "application/json"}
+        path = CLIENTS_PATH.format(site=self.site)
+        failures_in_row = self._failures + 1
 
-        try:
-            async with self.session.get(
-                url, headers=headers, timeout=REQUEST_TIMEOUT
-            ) as resp:
-                if resp.status >= 400:
-                    text = await resp.text()
-                    self._log_poll_problem(
-                        "UniFi API HTTP %s, verwende bestehenden Cache weiter: %s",
-                        resp.status,
-                        text[:200],
+        result = await self._api_request(path, 1, failures_in_row)
+        # Kurzer Serverfehler: einmal wiederholen. Beide Versuche stehen im
+        # Fehlerprotokoll, zusammen zählen sie als EIN Fehlversuch, damit
+        # offline_after_failures seine Bedeutung behält.
+        if not result.ok and result.kind == KIND_HTTP and result.status in RETRY_STATUSES:
+            delay = retry_delay(result.retry_after)
+            if delay is not None:
+                await asyncio.sleep(delay)
+                result = await self._api_request(path, 2, failures_in_row)
+
+        if not result.ok:
+            if result.kind == KIND_HTTP and result.status in (401, 403):
+                # Der Controller antwortet, lehnt aber den Key ab: das ist
+                # kein Ausfall. Home Assistant zeigt die Neuanmeldung an; eine
+                # Meldung "nicht erreichbar" und Lücken im Controller-Protokoll
+                # wären falsch. Sofort eine Warnung, einmal pro Störung.
+                if not self._auth_warned:
+                    self._auth_warned = True
+                    _LOGGER.warning(
+                        "UniFi API %s: HTTP %s, der Controller lehnt den API-Key "
+                        "ab, verwende bestehenden Cache weiter: %s",
+                        path,
+                        result.status,
+                        clean_text(result.text, result.content_type) or "-",
                     )
-                    if resp.status in (401, 403):
-                        # Der Controller antwortet, lehnt aber den Key ab: das
-                        # ist kein Ausfall. Home Assistant zeigt die
-                        # Neuanmeldung an; eine Meldung "nicht erreichbar"
-                        # und Lücken im Controller-Protokoll wären falsch.
-                        if not self._auth_failed:
-                            self._auth_failed = True
-                            self.entry.async_start_reauth(self.hass)
-                        return dict(self._client_cache)
-                    self._register_failure(f"HTTP {resp.status}")
-                    return dict(self._client_cache)
-
-                payload = await resp.json(content_type=None)
-
-        except asyncio.TimeoutError:
-            self._log_poll_problem("UniFi API Timeout, verwende bestehenden Cache weiter")
-            self._register_failure("Timeout")
+                if not self._auth_failed:
+                    self._auth_failed = True
+                    self.entry.async_start_reauth(self.hass)
+                return dict(self._client_cache)
+            self._log_poll_failure(result, failures_in_row)
+            self._register_failure(self._describe(result).split(" (")[0])
             return dict(self._client_cache)
 
-        except ClientError as err:
-            self._log_poll_problem(
-                "UniFi API Netzwerkfehler, verwende bestehenden Cache weiter: %s", err
-            )
-            self._register_failure("Netzwerkfehler")
-            return dict(self._client_cache)
-
-        except ValueError as err:
-            self._log_poll_problem(
-                "UniFi API lieferte kein gültiges JSON, verwende bestehenden Cache "
-                "weiter: %s",
-                err,
-            )
-            self._register_failure("ungültiges JSON")
-            return dict(self._client_cache)
+        payload = result.payload
 
         # Ab hier bewusst ohne try: Fehler in der eigenen Verarbeitung sollen
         # als echter Coordinator-Fehler sichtbar werden, nicht als API-Problem.
@@ -1212,11 +1355,13 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
         self._anchor = now
         self._auth_failed = False
-        self._poll_problem_logged = False
 
         # Erst nach dem Merge: Die Entwarnung soll nicht rausgehen, bevor die
         # frischen Daten im Cache stehen. Setzt den Fehlerzähler zurück.
+        was_offline = self._offline
+        failures = self._failures
         self._register_success()
+        self._log_poll_recovered(was_offline, failures)
         self._avail_record(now)
         self._update_reported()
 
@@ -1299,20 +1444,18 @@ class UnifiDynamicCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         Rein kosmetisch: schlägt der Aufruf fehl, zeigen die Sensoren die
         AP-MAC statt des Namens. Der Client-Poll bleibt davon unberührt.
         """
-        url = f"https://{self.host}{DEVICES_PATH.format(site=self.site)}"
-        headers = {"X-API-KEY": self.api_key, "Accept": "application/json"}
-
-        try:
-            async with self.session.get(
-                url, headers=headers, timeout=REQUEST_TIMEOUT
-            ) as resp:
-                if resp.status >= 400:
-                    self._log_ap_problem(f"HTTP {resp.status}")
-                    return
-                payload = await resp.json(content_type=None)
-        except (asyncio.TimeoutError, ClientError, ValueError) as err:
-            self._log_ap_problem(str(err))
+        path = DEVICES_PATH.format(site=self.site)
+        result = await self._api_request(path, 1, self._ap_failures + 1)
+        if not result.ok:
+            self._ap_failures += 1
+            self._log_ap_problem(
+                self._describe(result)
+                if result.kind == KIND_HTTP
+                else clean_text(result.text) or self._describe(result)
+            )
             return
+        self._ap_failures = 0
+        payload = result.payload
 
         entries = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(entries, list):

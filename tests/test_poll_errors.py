@@ -66,7 +66,10 @@ async def test_rejected_key_is_no_controller_outage(hass, aioclient_mock, freeze
 
 
 async def test_repeated_failures_warn_once(hass, aioclient_mock, freezer, caplog):
-    """PERF-07: Eine Warnung pro Störung, weitere Fehlversuche nur im Debug-Log."""
+    """
+    PERF-07: Eine Warnung pro Störung, weitere Fehlversuche nur im Debug-Log.
+    Seit 2.25.0 erst ab dem dritten Fehlversuch in Folge.
+    """
     await _setup(hass, aioclient_mock)
     aioclient_mock.clear_requests()
     aioclient_mock.get(STA, status=500, text="boom")
@@ -85,5 +88,8 @@ async def test_repeated_failures_warn_once(hass, aioclient_mock, freezer, caplog
     aioclient_mock.get(STA, status=500, text="boom")
     caplog.clear()
     await _polls(hass, freezer, 2)
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "UniFi API" in r.getMessage()]
+    assert len(warnings) == 0
+    await _polls(hass, freezer, 1)
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "UniFi API" in r.getMessage()]
     assert len(warnings) == 1

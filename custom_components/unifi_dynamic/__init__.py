@@ -36,6 +36,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import (
+    api_log,
     connection as conn_api,
     options_api,
     ping as ping_mod,
@@ -302,9 +303,16 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     statistics_cleanup.async_clear_entry_statistics(hass, entry.entry_id)
     hass.data.get(OFFLINE_STATE_KEY, {}).pop(entry.entry_id, None)
 
-    # Die Dateien tragen die Entry-ID im Namen. Ein neu angelegter Hub
+    # Die Dateien tragen die Entry-ID im Namen (seit 2.25.0 auch das
+    # Fehlerprotokoll). Ein neu angelegter Hub
     # bekommt eine neue ID und läse sie nie wieder.
-    for suffix in (CACHE_STORE_SUFFIX, AVAIL_STORE_SUFFIX, signal_log.STORE_SUFFIX, PING_STORE_SUFFIX):
+    for suffix in (
+        CACHE_STORE_SUFFIX,
+        AVAIL_STORE_SUFFIX,
+        signal_log.STORE_SUFFIX,
+        PING_STORE_SUFFIX,
+        api_log.STORE_SUFFIX,
+    ):
         store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_{suffix}"
         )
